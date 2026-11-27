@@ -81,7 +81,12 @@
           {% csrf_token %}{% if conversacion %}<input type="hidden" name="conversacion_id" value="{{ conversacion.pk }}">{% endif %}
           <label for="mensaje-chat">Tu mensaje</label>
           <textarea id="mensaje-chat" name="mensaje" rows="3" maxlength="4000" required placeholder="Pregunta por una tela, pide un diseño o escribe cómo quieres modificar la última imagen…"></textarea>
-          <div class="chat-ayuda-envio"><span>Una imagen por pedido. Tus cambios se guardan como nuevas versiones.</span><button class="btn btn-primario" type="submit">Enviar</button></div>
+          <fieldset class="chat-modos">
+            <legend>¿Qué quieres hacer?</legend>
+            <label class="chat-modo-opcion"><input type="radio" name="modo" value="chat" checked><span><strong>Consultar</strong><small>Preguntar por telas, productos o el proyecto</small></span></label>
+            <label class="chat-modo-opcion"><input type="radio" name="modo" value="imagen"><span><strong>Crear imagen</strong><small>Describe el diseño; no necesitas pedir una imagen</small></span></label>
+          </fieldset>
+          <div class="chat-ayuda-envio"><span>Se genera una imagen por pedido. Puedes pedir cambios en el chat.</span><button class="btn btn-primario" type="submit">Enviar</button></div>
         </form>
       {% endif %}
     </div>

@@ -43,7 +43,7 @@ class DisenoService:
         self.repository.crear_mensaje(conversacion, Mensaje.Rol.ASISTENTE, respuesta)
         return conversacion
 
-    def procesar_turno(self, usuario, texto, request, conversacion_id=None):
+    def procesar_turno(self, usuario, texto, request, conversacion_id=None, modo='chat'):
         """Resuelve consultas de catálogo, creación y edición desde un solo chat."""
         conversacion = (
             self.repository.conversacion_usuario(usuario, conversacion_id)
@@ -63,10 +63,12 @@ class DisenoService:
         propuesta = conversacion.propuestas.order_by('-creada').first()
         self.repository.crear_mensaje(conversacion, Mensaje.Rol.USUARIO, texto)
 
-        resultado = self._preparar_respuesta(usuario, texto, request, mensajes, propuesta)
+        resultado = self._preparar_respuesta(
+            usuario, texto, request, mensajes, propuesta, modo=modo
+        )
         return self._guardar_respuesta(usuario, conversacion, texto, resultado)
 
-    def _preparar_respuesta(self, usuario, texto, request, mensajes, propuesta):
+    def _preparar_respuesta(self, usuario, texto, request, mensajes, propuesta, modo='chat'):
         """Obtiene la respuesta de IA sin mantener transacciones de escritura."""
         lower = texto.lower()
         quiere_editar = bool(propuesta and any(k in lower for k in (
@@ -82,7 +84,7 @@ class DisenoService:
             'hazme un diseño', 'hazme un diseno', 'hazme una imagen',
         ))
 
-        if quiere_editar:
+        if modo != 'imagen' and quiere_editar:
             proveedor = self.proveedor() if callable(self.proveedor) else self.proveedor
             if not hasattr(proveedor, 'editar'):
                 raise PuenteIAError('La edición de imágenes requiere el proveedor de IA conectado.')
@@ -92,7 +94,7 @@ class DisenoService:
                 'bytes': bytes_imagen, 'nombre': nombre,
             }
 
-        if quiere_crear:
+        if modo == 'imagen' or quiere_crear:
             proveedor = self.proveedor() if callable(self.proveedor) else self.proveedor
             if getattr(proveedor, 'nombre', '') == 'backend':
                 resultado = proveedor.generar(texto, {

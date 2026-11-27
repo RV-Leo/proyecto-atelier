@@ -399,6 +399,15 @@ p { margin: 0 0 1rem; }
 .chat-imagen form { margin: .75rem .25rem .15rem; }
 .chat-unificado-form { padding: 1rem 1.4rem 1.3rem; border-top: 1px solid var(--borde); background: var(--blanco); }
 .chat-unificado-form textarea { min-height: 72px; }
+.chat-modos { display: flex; flex-wrap: wrap; gap: .55rem; margin: .15rem 0 .2rem; padding: 0; border: 0; }
+.chat-modos legend { width: 100%; margin-bottom: .1rem; color: var(--gris-texto); font-size: .8rem; }
+.chat-modo-opcion { position: relative; display: flex; align-items: center; gap: .55rem; min-width: 190px; padding: .65rem .85rem; border: 1px solid var(--borde); border-radius: 14px; background: var(--blanco); cursor: pointer; transition: border-color var(--transicion), background var(--transicion), box-shadow var(--transicion); }
+.chat-modo-opcion:has(input:checked) { border-color: var(--marino); background: #f4f7f9; box-shadow: 0 0 0 1px var(--marino); }
+.chat-modo-opcion:focus-within { outline: 2px solid var(--azul-suave); outline-offset: 2px; }
+.chat-modo-opcion input { width: 16px; height: 16px; accent-color: var(--marino); }
+.chat-modo-opcion span { display: grid; gap: .12rem; }
+.chat-modo-opcion strong { color: var(--marino); font-size: .88rem; }
+.chat-modo-opcion small { color: var(--gris-texto); font-size: .74rem; }
 .chat-ayuda-envio { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--gris-texto); font-size: .8rem; }
 @media (max-width: 640px) {
   .chat-unificado-panel { min-height: 76vh; }

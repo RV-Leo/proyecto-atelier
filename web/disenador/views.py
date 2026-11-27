@@ -43,12 +43,15 @@ def conversar(request):
         return redirect('disenador:asistente')
 
     conversacion_id = request.POST.get('conversacion_id') or None
+    modo = request.POST.get('modo', 'chat')
+    if modo not in {'chat', 'imagen'}:
+        modo = 'chat'
     if conversacion_id and not conversacion_id.isdecimal():
         messages.error(request, 'No se encontró esa conversación.')
         return redirect('disenador:asistente')
     try:
         conversacion = servicio_diseno.procesar_turno(
-            request.user, texto, request, conversacion_id=conversacion_id
+            request.user, texto, request, conversacion_id=conversacion_id, modo=modo
         )
     except PuenteIAError as error:
         messages.error(request, str(error))
