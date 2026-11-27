@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static formato_chat %}
 
 {% block titulo %}Atelier IA · ATELIER{% endblock %}
 
@@ -8,6 +8,7 @@
   <div class="contenedor chat-unificado">
     <div class="seccion-cabecera">
       <div>
+        <span class="seccion-etiqueta">Taller digital · ATELIER</span>
         <h1 class="seccion-titulo">Atelier IA</h1>
         <p class="seccion-subtitulo" style="margin-bottom:0">Consulta el catálogo, crea un diseño o pídele cambios en esta misma conversación.</p>
       </div>
@@ -24,7 +25,10 @@
 
     <div class="chat-unificado-panel" id="chat">
       <div class="conversacion-head">
-        <div><h3>Chat con Atelier IA</h3><span>Catálogo · diseño · ajustes</span></div>
+        <div class="chat-identidad">
+          <span class="chat-avatar" aria-hidden="true">A</span>
+          <div><span class="chat-kicker">Asistente de diseño</span><h3>Chat con Atelier IA</h3><span>Catálogo · diseño · ajustes</span></div>
+        </div>
         {% if conversacion %}<span class="chat-fecha">{{ conversacion.actualizada|date:'d/m/Y H:i' }}</span>{% endif %}
       </div>
       <div class="chat-hilo" id="mensajes-chat">
@@ -34,7 +38,7 @@
               {% if evento.objeto.rol == 'usuario' %}<div class="mensaje-grupo-usuario">{% endif %}
                 <div class="mensaje mensaje-{% if evento.objeto.rol == 'usuario' %}usuario{% else %}asistente{% endif %}">
                   {% if evento.objeto.rol == 'asistente' %}<strong>ATELIER IA</strong><br>{% endif %}
-                  {{ evento.objeto.texto|linebreaksbr }}
+                  {{ evento.objeto.texto|formato_chat }}
                 </div>
                 {% if evento.objeto.rol == 'usuario' and user.is_authenticated %}
                   <div class="mensaje-acciones">
@@ -79,14 +83,24 @@
       {% if user.is_authenticated %}
         <form class="chat-form chat-unificado-form" method="post" action="{% url 'disenador:conversar' %}">
           {% csrf_token %}{% if conversacion %}<input type="hidden" name="conversacion_id" value="{{ conversacion.pk }}">{% endif %}
-          <label for="mensaje-chat">Tu mensaje</label>
-          <textarea id="mensaje-chat" name="mensaje" rows="3" maxlength="4000" required placeholder="Pregunta por una tela, pide un diseño o escribe cómo quieres modificar la última imagen…"></textarea>
-          <fieldset class="chat-modos">
-            <legend>¿Qué quieres hacer?</legend>
-            <label class="chat-modo-opcion"><input type="radio" name="modo" value="chat" checked><span><strong>Consultar</strong><small>Preguntar por telas, productos o el proyecto</small></span></label>
-            <label class="chat-modo-opcion"><input type="radio" name="modo" value="imagen"><span><strong>Crear imagen</strong><small>Describe el diseño; no necesitas pedir una imagen</small></span></label>
-          </fieldset>
-          <div class="chat-ayuda-envio"><span>Se genera una imagen por pedido. Puedes pedir cambios en el chat.</span><button class="btn btn-primario" type="submit">Enviar</button></div>
+          <div class="chat-compositor">
+            <div class="chat-compositor-titulo">
+              <label for="mensaje-chat">Tu mensaje</label>
+              <span>Escribe tu idea con tus propias palabras</span>
+            </div>
+            <textarea id="mensaje-chat" name="mensaje" rows="4" maxlength="4000" required placeholder="Ej.: Quiero un vestido de lino azul marino, de corte amplio y mangas tres cuartos…"></textarea>
+            <div class="chat-compositor-pie">
+              <fieldset class="chat-modos">
+                <legend>Elige qué necesitas</legend>
+                <label class="chat-modo-opcion"><input type="radio" name="modo" value="chat" checked><span><strong>Consultar</strong><small>Telas, productos y dudas</small></span></label>
+                <label class="chat-modo-opcion"><input type="radio" name="modo" value="imagen"><span><strong>Crear imagen</strong><small>Describe el diseño que imaginas</small></span></label>
+              </fieldset>
+              <div class="chat-ayuda-envio">
+                <span>Una imagen por pedido · puedes pedir cambios después</span>
+                <button class="btn btn-primario" type="submit"><span>Enviar mensaje</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+              </div>
+            </div>
+          </div>
         </form>
       {% endif %}
     </div>
