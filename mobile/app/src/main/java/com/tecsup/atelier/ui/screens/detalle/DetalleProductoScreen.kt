@@ -19,20 +19,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,32 +48,31 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
+import com.tecsup.atelier.ui.components.ImagenPrendaFashion
 import com.tecsup.atelier.ui.modelo.DatosFake
 import com.tecsup.atelier.ui.modelo.Producto
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetalleProductoScreen(
     producto: Producto,
+    viewModel: DetalleProductoViewModel = viewModel(),
     alVolver: () -> Unit = {},
     alAgregarAlCarrito: (Producto, String, Int) -> Unit = { _, _, _ -> }
 ) {
-    var esFavorito by remember { mutableStateOf(producto.esFavorito) }
-    var tallaSeleccionada by remember { mutableStateOf("M") }
-    var cantidad by remember { mutableIntStateOf(1) }
-    
-    val opcionesColor = remember(producto) {
-        listOf(
-            Color(producto.colorHex),
-            Color(0xFF1E1E1E),
-            Color(0xFF2C3E50),
-            Color(0xFFD7CCC8)
-        )
+    LaunchedEffect(producto) {
+        viewModel.inicializarProducto(producto)
     }
-    var colorSeleccionadoIndice by remember { mutableIntStateOf(0) }
 
+    val uiState by viewModel.uiState.collectAsState()
+    var mostrandoGuiaTallas by remember { mutableStateOf(false) }
+
+    val variantesColor = uiState.producto?.variantesColor ?: producto.variantesColor
+    val varianteSeleccionada = variantesColor.getOrNull(uiState.colorSeleccionadoIndice) ?: variantesColor.first()
+
+    val angulosFoto = listOf("Vista Frontal", "Vista Perfil", "Detalle de Tela")
     val tallasDisponibles = listOf("S", "M", "L", "XL", "XXL")
 
     Box(
@@ -83,9 +84,9 @@ fun DetalleProductoScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 100.dp)
+                .padding(bottom = 110.dp)
         ) {
-            // 1. Barra Superior
+            // 1. Barra Superior con Navegación y Acciones
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -113,7 +114,7 @@ fun DetalleProductoScreen(
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.secondary,
-                    letterSpacing = 1.sp
+                    letterSpacing = 1.2.sp
                 )
 
                 Row {
@@ -139,11 +140,11 @@ fun DetalleProductoScreen(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.size(42.dp)
                     ) {
-                        IconButton(onClick = { esFavorito = !esFavorito }) {
+                        IconButton(onClick = viewModel::alternarFavorito) {
                             Icon(
-                                painter = painterResource(if (esFavorito) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline),
+                                painter = painterResource(if (uiState.esFavorito) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline),
                                 contentDescription = "Favorito",
-                                tint = if (esFavorito) Color(0xFFE53935) else MaterialTheme.colorScheme.onSurface,
+                                tint = if (uiState.esFavorito) Color(0xFFE53935) else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -151,20 +152,26 @@ fun DetalleProductoScreen(
                 }
             }
 
-            // 2. Previsualización Grande de Prenda / Color
+            // 2. Fotografía Principal de Prenda con Galería de Vistas
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp)
+                    .height(320.dp)
                     .padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(opcionesColor[colorSeleccionadoIndice])
             ) {
-                // Badges Overlay
+                ImagenPrendaFashion(
+                    producto = producto,
+                    varianteIndice = uiState.colorSeleccionadoIndice,
+                    etiquetaFoto = angulosFoto.getOrNull(uiState.anguloFotoIndice),
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Insignias de Colección en la esquina superior izquierda
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     if (producto.esNuevo) {
@@ -173,11 +180,11 @@ fun DetalleProductoScreen(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "EDICIÓN NUEVA",
+                                text = "NUEVA COLECCIÓN",
                                 color = MaterialTheme.colorScheme.onSecondary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     } else if (producto.precioOriginal != null) {
@@ -186,12 +193,43 @@ fun DetalleProductoScreen(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "OFERTA 20% OFF",
+                                text = "20% OFF",
                                 color = MaterialTheme.colorScheme.onTertiary,
-                                fontSize = 10.sp,
+                                fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
+                        }
+                    }
+                }
+
+                // Selector de Ángulo/Perspectiva de Foto (En la esquina inferior derecha)
+                Surface(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        angulosFoto.forEachIndexed { idx, angulo ->
+                            val esActivo = idx == uiState.anguloFotoIndice
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (esActivo) Color.White else Color.Transparent,
+                                modifier = Modifier.clickable { viewModel.cambiarAnguloFoto(idx) }
+                            ) {
+                                Text(
+                                    text = angulo,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (esActivo) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (esActivo) Color.Black else Color.White,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -199,13 +237,14 @@ fun DetalleProductoScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // 3. Información Principal del Producto
+            // 3. Información Principal de Producto
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 Text(
-                    text = "ATELIER TEXTILES",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "ATELIER PERU • HAUTE COUTURE",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -217,27 +256,52 @@ fun DetalleProductoScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // Fila de Calificación, Reseñas y Unidades
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "★ ${producto.calificacion}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "(${producto.cantidadResenas} reseñas) • 320+ vendidos",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                // Calificación, Stock y Envío Fast
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = "★ ${producto.calificacion}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "(${producto.cantidadResenas} valoraciones)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Surface(
+                        color = Color(0xFF2E7D32).copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "🟢 En stock • Envío 24h",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF2E7D32),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Fila de Precio
+                // Precios y Ahorro
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "S/ ${"%.2f".format(producto.precio)}",
@@ -254,6 +318,20 @@ fun DetalleProductoScreen(
                             textDecoration = TextDecoration.LineThrough,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondary,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = "Ahorras S/ ${"%.2f".format(orig - producto.precio)}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -261,68 +339,102 @@ fun DetalleProductoScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // 4. Selección de Color
-                Text(
-                    text = "Color",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    opcionesColor.forEachIndexed { idx, col ->
-                        val seleccionado = idx == colorSeleccionadoIndice
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(col)
-                                .border(
-                                    width = if (seleccionado) 3.dp else 1.dp,
-                                    color = if (seleccionado) MaterialTheme.colorScheme.primary else Color.Gray.copy(
-                                        alpha = 0.3f
-                                    ),
-                                    shape = CircleShape
-                                )
-                                .clickable { colorSeleccionadoIndice = idx }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // 5. Selección de Talla
+                // 4. Selector Único de Color con Nombre Dinámico
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Talla",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Color: ",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = varianteSeleccionada.nombre,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    variantesColor.forEachIndexed { idx, variante ->
+                        val seleccionado = idx == uiState.colorSeleccionadoIndice
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable { viewModel.seleccionarColor(idx) }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(variante.hex))
+                                    .border(
+                                        width = if (seleccionado) 3.dp else 1.dp,
+                                        color = if (seleccionado) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.3f),
+                                        shape = CircleShape
+                                    )
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = variante.nombre.split(" ").first(),
+                                fontSize = 10.sp,
+                                fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.Medium,
+                                color = if (seleccionado) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                // 5. Selección de Talla & Enlace a Guía de Tallas
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Talla: ",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = uiState.tallaSeleccionada,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
                     Text(
                         text = "Guía de tallas 📏",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { }
+                        modifier = Modifier.clickable { mostrandoGuiaTallas = true }
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     tallasDisponibles.forEach { talla ->
-                        val seleccionada = talla == tallaSeleccionada
+                        val seleccionada = talla == uiState.tallaSeleccionada
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = if (seleccionada) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { tallaSeleccionada = talla }
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { viewModel.seleccionarTalla(talla) }
                         ) {
                             Text(
                                 text = talla,
@@ -335,9 +447,9 @@ fun DetalleProductoScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
-                // 6. Selector de Cantidad
+                // 6. Selector de Cantidad (- 01 +)
                 Text(
                     text = "Cantidad",
                     style = MaterialTheme.typography.titleMedium,
@@ -348,11 +460,11 @@ fun DetalleProductoScreen(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
-                            .size(36.dp)
-                            .clickable { if (cantidad > 1) cantidad-- }
+                            .size(38.dp)
+                            .clickable { viewModel.decrementarCantidad() }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text("-", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -360,18 +472,18 @@ fun DetalleProductoScreen(
                     }
 
                     Text(
-                        text = "$cantidad",
+                        text = if (uiState.cantidad < 10) "0${uiState.cantidad}" else "${uiState.cantidad}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 22.dp)
                     )
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
-                            .size(36.dp)
-                            .clickable { cantidad++ }
+                            .size(38.dp)
+                            .clickable { viewModel.incrementarCantidad() }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -383,51 +495,29 @@ fun DetalleProductoScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // 7. Descripción & Especificaciones Técnicas Textiles
-                Text(
-                    text = "Descripción del Producto",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                // 7. Fichas de Información Desplegable & Calidad Atelier
+                SeccionAcordeonDetalle(
+                    titulo = "🧵 Detalles de Tejido y Confección",
+                    contenido = "Confeccionado en 100% Algodón Pima Peruano de fibra extralarga (38mm). Proceso de hilado peinado que evita el desgaste por lavado y brinda un tacto ultra suave y fresco."
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Text(
-                    text = producto.descripcion,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 22.sp
+                SeccionAcordeonDetalle(
+                    titulo = "🚚 Envío Express y Devoluciones",
+                    contenido = "Envío Express a Lima en 24 horas y Provincias en 48-72 horas. Devoluciones y cambios sin costo adicional durante los primeros 30 días posteriores a la compra."
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Especificaciones del Tejido",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("🧵 Material: 100% Algodón Pima Peruano", fontSize = 13.sp)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("📐 Ajuste: Slim Fit anatómico", fontSize = 13.sp)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("🧼 Cuidado: Lavado a máquina en agua fría", fontSize = 13.sp)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("🇵🇪 Origen: Confección de alta calidad en Perú", fontSize = 13.sp)
-                    }
-                }
+                SeccionAcordeonDetalle(
+                    titulo = "🧼 Cuidados de la Prenda",
+                    contenido = "Lavar a máquina con agua fría en ciclo delicado. No usar blanqueador ni secadora. Secar colgado a la sombra. Planchar a temperatura media si es necesario."
+                )
             }
         }
 
-        // 8. Barra de Acción Fija Inferior
+        // 8. Barra Fija Inferior con Precio y Botón "Añadir a la Bolsa"
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -449,7 +539,7 @@ fun DetalleProductoScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "S/ ${"%.2f".format(producto.precio * cantidad)}",
+                        text = "S/ ${"%.2f".format(producto.precio * uiState.cantidad)}",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -457,20 +547,93 @@ fun DetalleProductoScreen(
                 }
 
                 Button(
-                    onClick = { alAgregarAlCarrito(producto, tallaSeleccionada, cantidad) },
+                    onClick = {
+                        viewModel.agregarAlCarrito {
+                            alAgregarAlCarrito(producto, uiState.tallaSeleccionada, uiState.cantidad)
+                        }
+                    },
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
+                        containerColor = if (uiState.mostrandoExitoAgregado) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp)
                 ) {
                     Text(
-                        text = "Añadir al Carrito 🛒",
+                        text = if (uiState.mostrandoExitoAgregado) "¡Añadido a la Bolsa! ✓" else "Añadir a la Bolsa 🛒",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
                 }
+            }
+        }
+
+        // Diálogo de Guía de Tallas
+        if (mostrandoGuiaTallas) {
+            AlertDialog(
+                onDismissRequest = { mostrandoGuiaTallas = false },
+                title = { Text("Guía de Tallas Atelier Peru 📏", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Talla S: Pecho 90 - 95 cm | Cintura 76 - 81 cm")
+                        Text("Talla M: Pecho 96 - 101 cm | Cintura 82 - 87 cm")
+                        Text("Talla L: Pecho 102 - 107 cm | Cintura 88 - 93 cm")
+                        Text("Talla XL: Pecho 108 - 113 cm | Cintura 94 - 99 cm")
+                        Text("Talla XXL: Pecho 114 - 119 cm | Cintura 100 - 105 cm")
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { mostrandoGuiaTallas = false }) {
+                        Text("Cerrar", fontWeight = FontWeight.Bold)
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SeccionAcordeonDetalle(
+    titulo: String,
+    contenido: String
+) {
+    var expandido by remember { mutableStateOf(false) }
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { expandido = !expandido }
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = titulo,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (expandido) "▲" else "▼",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (expandido) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = contenido,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 18.sp
+                )
             }
         }
     }

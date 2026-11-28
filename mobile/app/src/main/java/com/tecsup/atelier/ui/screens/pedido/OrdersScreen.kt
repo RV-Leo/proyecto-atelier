@@ -31,10 +31,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +45,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
+import com.tecsup.atelier.ui.components.ImagenPrendaFashion
+import com.tecsup.atelier.ui.modelo.DatosFake
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
 data class ItemPedido(
@@ -58,63 +59,55 @@ data class ItemPedido(
     val estado: String,
     val pasoEstado: Int, // 1: Confirmado, 2: Preparando, 3: En camino, 4: Entregado
     val colorEstadoHex: Long,
-    val coloresProductos: List<Long>
+    val idProductoPrenda: String = "1"
 )
 
 val pedidosEjemplo = listOf(
     ItemPedido(
         idPedido = "#AT-8492",
-        fecha = "24 de Mayo, 2025",
-        resumenProductos = "1x Polo Pima Premium, 1x Pantalón Jean Slim Fit",
-        montoTotal = 199.80,
+        fecha = "24 de Mayo, 2026",
+        resumenProductos = "1x Polo Pima Executive, 1x Pantalón Denim Slim",
+        montoTotal = 229.80,
         estado = "En camino",
         pasoEstado = 3,
         colorEstadoHex = 0xFF1976D2,
-        coloresProductos = listOf(0xFF2C3E50, 0xFF1B3B6F)
+        idProductoPrenda = "1"
     ),
     ItemPedido(
         idPedido = "#AT-7120",
-        fecha = "10 de Mayo, 2025",
-        resumenProductos = "1x Casaca Denim Vintage Oversize",
-        montoTotal = 189.90,
+        fecha = "10 de Mayo, 2026",
+        resumenProductos = "1x Casaca Denim Heavyweight Indigo",
+        montoTotal = 219.90,
         estado = "Entregado",
         pasoEstado = 4,
         colorEstadoHex = 0xFF388E3C,
-        coloresProductos = listOf(0xFF4B6584)
+        idProductoPrenda = "3"
     ),
     ItemPedido(
         idPedido = "#AT-6501",
-        fecha = "28 de Abril, 2025",
-        resumenProductos = "2x Polo Graphic Art Streetwear",
-        montoTotal = 109.80,
+        fecha = "28 de Abril, 2026",
+        resumenProductos = "1x Saco Blazer Structured Ivory",
+        montoTotal = 289.90,
         estado = "Entregado",
         pasoEstado = 4,
         colorEstadoHex = 0xFF388E3C,
-        coloresProductos = listOf(0xFF78909C, 0xFF78909C)
+        idProductoPrenda = "4"
     )
 )
 
 @Composable
 fun OrdersScreen(
     modifier: Modifier = Modifier,
+    viewModel: OrdersViewModel = viewModel(),
     alSeleccionarRastrear: (String) -> Unit = {}
 ) {
-    var filtroEstadoSeleccionado by remember { mutableStateOf("Todos") }
-    val filtros = listOf("Todos", "En camino", "Entregados")
-
-    val pedidosFiltrados = remember(filtroEstadoSeleccionado) {
-        if (filtroEstadoSeleccionado == "Todos") {
-            pedidosEjemplo
-        } else {
-            pedidosEjemplo.filter { it.estado.equals(filtroEstadoSeleccionado, ignoreCase = true) }
-        }
-    }
+    val uiState by viewModel.uiState.collectAsState()
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -129,7 +122,7 @@ fun OrdersScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Rastrea y gestiona tus compras textiles",
+                    text = "Rastrea tus compras textiles y envíos",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -151,21 +144,21 @@ fun OrdersScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Pestañas de Filtro de Pedidos
+        // Pestañas de Filtro
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 16.dp)
+            modifier = Modifier.padding(bottom = 14.dp)
         ) {
-            items(filtros) { filtro ->
-                val esActivo = filtro == filtroEstadoSeleccionado
+            items(uiState.filtros) { filtro ->
+                val esActivo = filtro == uiState.filtroSeleccionado
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = if (esActivo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .clickable { filtroEstadoSeleccionado = filtro }
+                        .clickable { viewModel.seleccionarFiltro(filtro) }
                 ) {
                     Text(
                         text = filtro,
@@ -182,7 +175,7 @@ fun OrdersScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(bottom = 90.dp)
         ) {
-            items(pedidosFiltrados, key = { it.idPedido }) { pedido ->
+            items(uiState.pedidosFiltrados, key = { it.idPedido }) { pedido ->
                 TarjetaPedidoPro(
                     pedido = pedido,
                     alRastrear = { alSeleccionarRastrear(pedido.idPedido) }
@@ -197,6 +190,8 @@ private fun TarjetaPedidoPro(
     pedido: ItemPedido,
     alRastrear: () -> Unit
 ) {
+    val productoMuestra = DatosFake.productos.firstOrNull { it.id == pedido.idProductoPrenda } ?: DatosFake.productos.first()
+
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -250,26 +245,27 @@ private fun TarjetaPedidoPro(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Indicador Timeline Ondeado
+            // Timeline de Estado
             BarraProgresoOndeadaEstadoPedido(pasoActual = pedido.pasoEstado)
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Miniaturas de productos comprados
+            // Fotografía Real de Prenda Comprada (Sin bloques planos)
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                pedido.coloresProductos.forEach { col ->
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(col))
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                ) {
+                    ImagenPrendaFashion(
+                        producto = productoMuestra,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -321,9 +317,6 @@ private fun TarjetaPedidoPro(
     }
 }
 
-/**
- * Componente Canvas que dibuja una línea ondeada/sinusoidal conectando los 4 nodos de estado.
- */
 @Composable
 private fun BarraProgresoOndeadaEstadoPedido(pasoActual: Int) {
     val pasos = listOf("Confirmado", "Preparando", "En camino", "Entregado")
@@ -337,14 +330,12 @@ private fun BarraProgresoOndeadaEstadoPedido(pasoActual: Int) {
                 .height(36.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Dibujar la línea ondeada detrás de los nodos
             Canvas(modifier = Modifier.fillMaxWidth().height(36.dp)) {
                 val width = size.width
                 val height = size.height
                 val midY = height / 2f
                 val stepWidth = width / 3f
 
-                // Dibujar curva ondeada usando Path
                 val path = Path().apply {
                     moveTo(0f, midY)
                     for (i in 0..2) {
@@ -369,7 +360,6 @@ private fun BarraProgresoOndeadaEstadoPedido(pasoActual: Int) {
                 )
             }
 
-            // Nodos circulares
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -403,7 +393,6 @@ private fun BarraProgresoOndeadaEstadoPedido(pasoActual: Int) {
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Etiquetas de texto
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween

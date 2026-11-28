@@ -33,9 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,22 +42,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
-import com.tecsup.atelier.ui.modelo.CarritoManager
 import com.tecsup.atelier.ui.modelo.ItemCarrito
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
 @Composable
 fun CarritoScreen(
+    viewModel: CarritoViewModel = viewModel(),
     alVolver: () -> Unit = {},
     alIrAPagar: () -> Unit = {}
 ) {
-    val itemsCarrito by CarritoManager.items.collectAsState()
-    var codigoCupon by remember { mutableStateOf("") }
-    var cuponAplicado by remember { mutableStateOf(false) }
+    val itemsCarrito by viewModel.itemsCarrito.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
 
     val subtotal = itemsCarrito.sumOf { it.producto.precio * it.cantidad }
-    val descuento = if (cuponAplicado) subtotal * 0.20 else 0.0
+    val descuento = subtotal * uiState.porcentajeDescuento
     val envio = if (subtotal > 150.0 || itemsCarrito.isEmpty()) 0.0 else 15.0
     val total = (subtotal - descuento) + envio
 
@@ -72,7 +69,7 @@ fun CarritoScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             // Barra Superior
             Row(
@@ -96,7 +93,7 @@ fun CarritoScreen(
                 }
 
                 Text(
-                    text = "Mi Carrito 🛒",
+                    text = "Bolsa de Compras 🛍️",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -108,7 +105,7 @@ fun CarritoScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { CarritoManager.limpiarCarrito() }
+                        modifier = Modifier.clickable { viewModel.vaciarCarrito() }
                     )
                 } else {
                     Spacer(modifier = Modifier.width(42.dp))
@@ -126,13 +123,13 @@ fun CarritoScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "Tu carrito está vacío 🛍️",
+                            text = "Tu bolsa Atelier está vacía ✨",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Explora nuestro catálogo y añade tus prendas favoritas.",
+                            text = "Descubre nuestras prendas de algodón Pima peruano.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -148,76 +145,84 @@ fun CarritoScreen(
                         TarjetaItemCarrito(
                             item = item,
                             alCambiarCantidad = { nuevaCant ->
-                                CarritoManager.actualizarCantidad(item, nuevaCant)
+                                viewModel.actualizarCantidadItem(item, nuevaCant)
                             },
                             alEliminar = {
-                                CarritoManager.removerItem(item)
+                                viewModel.removerItem(item)
                             }
                         )
                     }
 
-                    // Campo de Cupón
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = codigoCupon,
-                                    onValueChange = { codigoCupon = it },
-                                    placeholder = { Text("Código de cupón (Ej: ATELIER20)") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Button(
-                                    onClick = {
-                                        if (codigoCupon.equals("ATELIER20", ignoreCase = true)) {
-                                            cuponAplicado = true
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary
-                                    )
-                                ) {
-                                    Text(if (cuponAplicado) "✓ Aplicado" else "Aplicar", fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    }
-
-                    // Resumen de Pagos
+                    // Campo de Cupón de Descuento
                     item {
                         Card(
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surface
                             ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = uiState.codigoCupon,
+                                        onValueChange = viewModel::actualizarCodigoCupon,
+                                        placeholder = { Text("Cupón (Ej: ATELIER20, VIP50)", fontSize = 12.sp) },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                                            unfocusedBorderColor = Color.Transparent
+                                        ),
+                                        modifier = Modifier.weight(1f)
+                                    )
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Button(
+                                        onClick = viewModel::aplicarCupon,
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary
+                                        )
+                                    ) {
+                                        Text(if (uiState.cuponAplicado) "✓ Aplicado" else "Aplicar", fontSize = 12.sp)
+                                    }
+                                }
+
+                                uiState.mensajeCupon?.let { msg ->
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = msg,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (uiState.cuponAplicado) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Resumen Financiero
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(18.dp)) {
                                 Text(
-                                    text = "Resumen de Compra",
+                                    text = "Resumen de Orden",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -225,15 +230,15 @@ fun CarritoScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 FilaMontoResumen(etiqueta = "Subtotal", monto = "S/ ${"%.2f".format(subtotal)}")
-                                if (cuponAplicado) {
+                                if (uiState.cuponAplicado) {
                                     FilaMontoResumen(
-                                        etiqueta = "Descuento (20% OFF)",
+                                        etiqueta = "Descuento (${(uiState.porcentajeDescuento * 100).toInt()}% OFF)",
                                         monto = "- S/ ${"%.2f".format(descuento)}",
                                         colorMonto = MaterialTheme.colorScheme.secondary
                                     )
                                 }
                                 FilaMontoResumen(
-                                    etiqueta = "Envío",
+                                    etiqueta = "Envío Express Lima",
                                     monto = if (envio == 0.0) "¡Gratis!" else "S/ ${"%.2f".format(envio)}",
                                     colorMonto = if (envio == 0.0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface
                                 )
@@ -243,7 +248,7 @@ fun CarritoScreen(
                                 Spacer(modifier = Modifier.height(10.dp))
 
                                 FilaMontoResumen(
-                                    etiqueta = "Total A Pagar",
+                                    etiqueta = "Total a Pagar",
                                     monto = "S/ ${"%.2f".format(total)}",
                                     esTotal = true
                                 )
@@ -254,7 +259,7 @@ fun CarritoScreen(
             }
         }
 
-        // Barra Inferior Fija de Pago
+        // Barra Fija Inferior
         if (itemsCarrito.isNotEmpty()) {
             Surface(
                 modifier = Modifier
@@ -312,7 +317,7 @@ private fun TarjetaItemCarrito(
     alEliminar: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
@@ -328,7 +333,7 @@ private fun TarjetaItemCarrito(
             Box(
                 modifier = Modifier
                     .size(75.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color(item.producto.colorHex))
             )
 
@@ -388,7 +393,6 @@ private fun TarjetaItemCarrito(
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    // Control de cantidad (- 1 +)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
@@ -454,8 +458,6 @@ private fun FilaMontoResumen(
         )
     }
 }
-
-
 
 @Preview(showBackground = true)
 @Composable

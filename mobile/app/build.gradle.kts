@@ -5,9 +5,7 @@ plugins {
 
 android {
     namespace = "com.tecsup.atelier"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.tecsup.atelier"

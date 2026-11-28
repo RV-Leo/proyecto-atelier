@@ -30,6 +30,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
@@ -58,9 +61,13 @@ val opcionesPerfil = listOf(
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
+    viewModel: ProfileViewModel = viewModel(),
     esModoOscuro: Boolean = false,
-    alAlternarModoOscuro: (Boolean) -> Unit = {}
+    alAlternarModoOscuro: (Boolean) -> Unit = {},
+    alAbrirLogin: () -> Unit = {}
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -76,13 +83,13 @@ fun ProfileScreen(
         ) {
             Column {
                 Text(
-                    text = "Mi Perfil",
+                    text = "Mi Perfil VIP",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Gestiona tu cuenta y nivel VIP Atelier",
+                    text = "Gestiona tu cuenta y beneficios Atelier",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -106,7 +113,7 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Tarjeta de Perfil & Nivel VIP
+        // Tarjeta VIP de Perfil Elegante
         Card(
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(
@@ -124,7 +131,7 @@ fun ProfileScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = "CA",
+                                text = "AT",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onPrimary
@@ -136,12 +143,12 @@ fun ProfileScreen(
 
                     Column {
                         Text(
-                            text = "Cliente Atelier",
+                            text = uiState.usuario?.nombre ?: "Cliente VIP Atelier",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "cliente@atelier.pe",
+                            text = uiState.usuario?.email ?: "cliente@atelier.pe",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -151,7 +158,7 @@ fun ProfileScreen(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "Socio VIP Oro",
+                                text = "Socio VIP ${uiState.usuario?.nivelVip ?: "Oro"}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSecondary,
@@ -161,22 +168,22 @@ fun ProfileScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                // Barra de Progreso de Puntos VIP
+                // Progreso de Puntos VIP
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Puntos Atelier",
+                            text = "Puntos de Fidelidad Atelier",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "850 / 1000 pts",
+                            text = "${uiState.usuario?.puntos ?: 850} / 1000 pts",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -225,7 +232,7 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Configuración & Preferencias",
+            text = "Configuración & Ajustes",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 10.dp)
@@ -240,9 +247,9 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column {
-                opcionesPerfil.forEachIndexed { indice, opcion ->
+                uiState.opciones.forEachIndexed { indice, opcion ->
                     FilaOpcionPerfil(opcion = opcion)
-                    if (indice < opcionesPerfil.size - 1) {
+                    if (indice < uiState.opciones.size - 1) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
                             color = MaterialTheme.colorScheme.outlineVariant
@@ -255,7 +262,7 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
 
-                // Fila de Modo Oscuro con Switch vinculado a tema global
+                // Fila de Modo Oscuro con Switch
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -278,7 +285,10 @@ fun ProfileScreen(
 
                     Switch(
                         checked = esModoOscuro,
-                        onCheckedChange = alAlternarModoOscuro,
+                        onCheckedChange = { nuevoEstado ->
+                            viewModel.alternarModoOscuro(nuevoEstado)
+                            alAlternarModoOscuro(nuevoEstado)
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                             checkedTrackColor = MaterialTheme.colorScheme.primary
@@ -290,9 +300,9 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Botón Cerrar Sesión
+        // Botón Cerrar Sesión / Cambiar Cuenta
         Button(
-            onClick = { },
+            onClick = alAbrirLogin,
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -301,7 +311,7 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Cerrar Sesión",
+                text = "Cerrar Sesión / Cambiar Cuenta",
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(vertical = 4.dp)
             )

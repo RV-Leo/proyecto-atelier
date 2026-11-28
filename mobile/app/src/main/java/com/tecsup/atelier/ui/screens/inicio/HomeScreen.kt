@@ -22,9 +22,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,16 +35,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,40 +51,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
+import com.tecsup.atelier.ui.components.ImagenPrendaFashion
 import com.tecsup.atelier.ui.modelo.CarritoManager
 import com.tecsup.atelier.ui.modelo.Categoria
 import com.tecsup.atelier.ui.modelo.DatosFake
 import com.tecsup.atelier.ui.modelo.Producto
 import com.tecsup.atelier.ui.theme.AtelierTheme
-import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = viewModel(),
     alSeleccionarProducto: (Producto) -> Unit = {},
-    alAbrirCarrito: () -> Unit = {}
+    alAbrirCarrito: () -> Unit = {},
+    alAbrirIaAssistant: () -> Unit = {}
 ) {
-    var idCategoriaSeleccionada by remember { mutableStateOf("all") }
-    var textoBusqueda by remember { mutableStateOf("") }
-    
+    val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
 
-    val favoritosState = remember {
-        mutableStateMapOf<String, Boolean>().apply {
-            DatosFake.productos.forEach { this[it.id] = it.esFavorito }
-        }
-    }
-
-    val productosFiltrados = remember(idCategoriaSeleccionada, textoBusqueda) {
-        DatosFake.productos.filter { producto ->
-            val coincideCategoria = idCategoriaSeleccionada == "all" || producto.idCategoria == idCategoriaSeleccionada
-            val coincideBusqueda = textoBusqueda.isBlank() ||
-                    producto.nombre.contains(textoBusqueda, ignoreCase = true) ||
-                    producto.nombreCategoria.contains(textoBusqueda, ignoreCase = true)
-            coincideCategoria && coincideBusqueda
+    uiState.mensajeSnackbar?.let { mensaje ->
+        LaunchedEffect(mensaje) {
+            snackbarHostState.showSnackbar(mensaje)
+            viewModel.limpiarMensajeSnackbar()
         }
     }
 
@@ -95,72 +84,112 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Encabezado Editorial Minimalista
+            // 1. Encabezado de Marca Limpio y Ordenado
             item(span = { GridItemSpan(2) }) {
-                EncabezadoEditorialMinimalista(
-                    textoBusqueda = textoBusqueda,
-                    alCambiarTextoBusqueda = { textoBusqueda = it },
+                EncabezadoAtelierHeader(
                     alAbrirCarrito = alAbrirCarrito
                 )
             }
 
-            // 2. Banner Héroe con color de marca consistente
+            // 2. Búsqueda Integrada con Botón de Filtros
             item(span = { GridItemSpan(2) }) {
-                BannerHeroeMinimalista()
+                BarraBusquedaConFiltro(
+                    textoBusqueda = uiState.textoBusqueda,
+                    alCambiarBusqueda = viewModel::actualizarBusqueda
+                )
             }
 
-            // 3. Categorías (Pill Tabs)
+            // 3. Portada de Campaña Editorial Atelier
+            item(span = { GridItemSpan(2) }) {
+                PortadaCampanaAtelier(
+                    alExplorarColeccion = { }
+                )
+            }
+
+            // 4. Acción Secundaria: Atelier AI Stylist
+            item(span = { GridItemSpan(2) }) {
+                BannerAccesoAtelierAI(
+                    alAbrirIA = alAbrirIaAssistant
+                )
+            }
+
+            // 5. Categorías y Filtros Recorribles (Pill Chips)
             item(span = { GridItemSpan(2) }) {
                 Column {
-                    Text(
-                        text = "Categorías",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Categorías",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+
+                        Text(
+                            text = "Ver todo >",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.clickable { viewModel.seleccionarCategoria("all") }
+                        )
+                    }
 
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(DatosFake.categorias, key = { it.id }) { categoria ->
-                            TabCategoriaMinimalista(
-                                categoria = categoria,
-                                estaSeleccionado = categoria.id == idCategoriaSeleccionada,
-                                alSeleccionar = { idCategoriaSeleccionada = categoria.id }
+                        items(uiState.categorias, key = { it.id }) { cat ->
+                            TabCategoriaPill(
+                                categoria = cat,
+                                estaSeleccionado = cat.id == uiState.idCategoriaSeleccionada,
+                                alSeleccionar = { viewModel.seleccionarCategoria(cat.id) }
                             )
                         }
                     }
                 }
             }
 
-            // 4. Título de Catálogo
+            // 6. Encabezado de Catálogo de Prendas
             item(span = { GridItemSpan(2) }) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (idCategoriaSeleccionada == "all") "Colección Exclusiva" else "Categoría: ${idCategoriaSeleccionada.replaceFirstChar { it.uppercase() }}",
+                        text = if (uiState.idCategoriaSeleccionada == "all") "Novedades & Destacados" else uiState.idCategoriaSeleccionada.replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
-                    Text(
-                        text = "${productosFiltrados.size} prendas",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "${uiState.productosFiltrados.size} productos",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
-            // 5. Grid de Productos (2 Columnas)
-            if (productosFiltrados.isEmpty()) {
+            // 7. Grid de Tarjetas de Producto con Fotografías Reales de Ropa
+            if (uiState.productosFiltrados.isEmpty()) {
                 item(span = { GridItemSpan(2) }) {
                     Box(
                         modifier = Modifier
@@ -169,32 +198,37 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No se encontraron prendas.",
+                            text = "No se encontraron prendas para esta búsqueda.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             } else {
-                items(productosFiltrados, key = { it.id }) { producto ->
-                    val esFav = favoritosState[producto.id] ?: false
-                    TarjetaProductoMinimalista(
+                items(uiState.productosFiltrados, key = { it.id }) { producto ->
+                    val esFav = uiState.favoritosMap[producto.id] ?: false
+                    TarjetaProductoAtelier(
                         producto = producto,
                         esFavorito = esFav,
-                        alAlternarFavorito = { favoritosState[producto.id] = !esFav },
-                        alAgregarAlCarrito = {
-                            CarritoManager.agregarProducto(producto)
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Añadido al carrito: ${producto.nombre}")
-                            }
-                        },
+                        alAlternarFavorito = { viewModel.alternarFavorito(producto.id) },
+                        alAgregarAlCarrito = { viewModel.agregarAlCarrito(producto) },
                         alHacerClic = { alSeleccionarProducto(producto) }
                     )
                 }
             }
 
+            // 8. Módulo "Completa el Look" / Outfit Sugerido
             item(span = { GridItemSpan(2) }) {
-                Spacer(modifier = Modifier.height(70.dp))
+                ModuloCompletaElLook(
+                    alVerOutfit = {
+                        val outfitItem = DatosFake.productos.firstOrNull()
+                        if (outfitItem != null) alSeleccionarProducto(outfitItem)
+                    }
+                )
+            }
+
+            item(span = { GridItemSpan(2) }) {
+                Spacer(modifier = Modifier.height(75.dp))
             }
         }
 
@@ -202,105 +236,115 @@ fun HomeScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 80.dp)
+                .padding(bottom = 85.dp)
         )
     }
 }
 
 @Composable
-private fun EncabezadoEditorialMinimalista(
-    textoBusqueda: String,
-    alCambiarTextoBusqueda: (String) -> Unit,
+private fun EncabezadoAtelierHeader(
     alAbrirCarrito: () -> Unit
 ) {
     val itemsCarrito by CarritoManager.items.collectAsState()
-    val cantidadItems = itemsCarrito.sumOf { it.cantidad }
+    val cantidadTotal = itemsCarrito.sumOf { it.cantidad }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "A T E L I E R",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 2.sp,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Boutique Textil Peruana",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(
+                text = "ATELIER",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 3.sp,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "MODA PERUANA • PIMA & DENIM",
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary,
+                letterSpacing = 1.2.sp
+            )
+        }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Botón Carrito con Contador Badge
-                Box(modifier = Modifier.clickable(onClick = alAbrirCarrito)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_cart),
-                                contentDescription = "Carrito",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    if (cantidadItems > 0) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .align(Alignment.TopEnd)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "$cantidadItems",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // Avatar usuario
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = alAbrirCarrito)
+            ) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "CA",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 14.sp
+                        Icon(
+                            painter = painterResource(R.drawable.ic_cart),
+                            contentDescription = "Carrito",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
+
+                if (cantidadTotal > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .align(Alignment.TopEnd)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "$cantidadTotal",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(42.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "AT",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 13.sp
+                    )
+                }
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(14.dp))
-
+@Composable
+private fun BarraBusquedaConFiltro(
+    textoBusqueda: String,
+    alCambiarBusqueda: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         OutlinedTextField(
             value = textoBusqueda,
-            onValueChange = alCambiarTextoBusqueda,
-            placeholder = { Text("Buscar polos, jeans, casacas...") },
+            onValueChange = alCambiarBusqueda,
+            placeholder = { Text("Buscar polos Pima, jeans, casacas...", fontSize = 13.sp) },
             leadingIcon = {
                 Icon(
                     painter = painterResource(R.drawable.ic_search),
@@ -310,52 +354,89 @@ private fun EncabezadoEditorialMinimalista(
                 )
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                focusedBorderColor = Color.Transparent,
+                focusedBorderColor = MaterialTheme.colorScheme.secondary,
                 unfocusedBorderColor = Color.Transparent
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.weight(1f)
         )
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .height(52.dp)
+                .clickable { }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = "Filtrar",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Filtro",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun BannerHeroeMinimalista() {
+private fun PortadaCampanaAtelier(
+    alExplorarColeccion: () -> Unit
+) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1E232A)
+            containerColor = Color(0xFF141416)
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xFF141416), Color(0xFF27272A), Color(0xFF1E293B))
+                    )
+                )
+                .padding(20.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column {
                 Surface(
-                    color = Color(0xFFC68A4C),
-                    shape = RoundedCornerShape(6.dp)
+                    color = MaterialTheme.colorScheme.secondary,
+                    shape = RoundedCornerShape(20.dp)
                 ) {
                     Text(
-                        text = "TEMPORADA 2025",
-                        color = Color.White,
+                        text = "COLECCIÓN ATELIER 2026",
+                        color = MaterialTheme.colorScheme.onSecondary,
                         fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.2.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "20% OFF en Algodón Pima",
+                    text = "Algodón Pima & Denim Sastre",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -364,26 +445,32 @@ private fun BannerHeroeMinimalista() {
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Descubre la máxima calidad y confort peruano",
+                    text = "Confección peruana de fibra extralarga. Suavidad y ajuste anatómico.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.8f)
+                    color = Color.White.copy(alpha = 0.82f),
+                    lineHeight = 16.sp
                 )
-            }
 
-            Surface(
-                shape = CircleShape,
-                color = Color.White,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clickable { }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "→",
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E232A),
-                        fontSize = 18.sp
-                    )
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    modifier = Modifier.clickable(onClick = alExplorarColeccion)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Explorar Colección",
+                            color = Color(0xFF141416),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = "»", color = Color(0xFF141416), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -391,30 +478,87 @@ private fun BannerHeroeMinimalista() {
 }
 
 @Composable
-private fun TabCategoriaMinimalista(
+private fun BannerAccesoAtelierAI(
+    alAbrirIA: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = alAbrirIA)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(text = "✨", fontSize = 16.sp)
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "Atelier AI Stylist",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Asesoría personalizada de outfits",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+
+            Text(
+                text = "Probar →",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabCategoriaPill(
     categoria: Categoria,
     estaSeleccionado: Boolean,
     alSeleccionar: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = if (estaSeleccionado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (estaSeleccionado) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = alSeleccionar)
     ) {
         Text(
             text = categoria.nombre,
-            color = if (estaSeleccionado) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
             fontWeight = if (estaSeleccionado) FontWeight.Bold else FontWeight.Medium,
             fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
         )
     }
 }
 
 @Composable
-private fun TarjetaProductoMinimalista(
+private fun TarjetaProductoAtelier(
     producto: Producto,
     esFavorito: Boolean,
     alAlternarFavorito: () -> Unit,
@@ -422,48 +566,35 @@ private fun TarjetaProductoMinimalista(
     alHacerClic: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = alHacerClic)
     ) {
         Column {
+            // Fotografía de Prenda (Sin bloques planos)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp)
-                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-                    .background(Color(producto.colorHex))
+                    .height(165.dp)
             ) {
-                if (producto.esNuevo) {
-                    Surface(
-                        color = Color(0xFFC68A4C),
-                        shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp)
-                    ) {
-                        Text(
-                            text = "NUEVO",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
+                ImagenPrendaFashion(
+                    producto = producto,
+                    modifier = Modifier.fillMaxSize()
+                )
 
+                // Botón de Favorito
                 Surface(
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .size(30.dp)
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .size(32.dp)
                         .clickable(onClick = alAlternarFavorito)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -472,6 +603,24 @@ private fun TarjetaProductoMinimalista(
                             contentDescription = "Favorito",
                             tint = if (esFavorito) Color(0xFFE53935) else Color.DarkGray,
                             modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                if (producto.esNuevo) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondary,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = "NUEVO",
+                            color = MaterialTheme.colorScheme.onSecondary,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -487,27 +636,35 @@ private fun TarjetaProductoMinimalista(
                         text = producto.nombreCategoria.uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 9.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold
+                        color = MaterialTheme.colorScheme.tertiary,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
                     )
 
-                    Text(
-                        text = "★ ${producto.calificacion}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = "★ ${producto.calificacion}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = producto.nombre,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    minLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -540,18 +697,111 @@ private fun TarjetaProductoMinimalista(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(34.dp)
                             .clickable(onClick = alAgregarAlCarrito)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_add),
-                                contentDescription = "Agregar",
+                                contentDescription = "Agregar al carrito",
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 8. Módulo Editorial "Completa el Look".
+ */
+@Composable
+private fun ModuloCompletaElLook(
+    alVerOutfit: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "COMPLETA EL LOOK ✨",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary,
+                    letterSpacing = 1.sp
+                )
+
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = "98% Match",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Outfit Pima Minimalist + Jean Tailored Slim",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "Combinación recomendada por estilistas para un estilo casual y sofisticado.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Precio del Set",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "S/ 229.80",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Button(
+                    onClick = alVerOutfit,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Text("Ver Outfit Completo →", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

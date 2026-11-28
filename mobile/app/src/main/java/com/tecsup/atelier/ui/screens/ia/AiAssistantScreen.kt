@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
+import com.tecsup.atelier.ui.components.ImagenPrendaFashion
+import com.tecsup.atelier.ui.modelo.DatosFake
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
 data class MensajeChat(
@@ -114,7 +115,7 @@ fun AiAssistantScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Conectado mediante API (Retrofit / OkHttp)",
+                    text = "Asesoría personalizada de prendas y outfits",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -247,6 +248,8 @@ fun AiAssistantScreen(
 
 @Composable
 private fun BurbujaMensajeChat(mensaje: MensajeChat) {
+    val productoMuestra = DatosFake.productos.first()
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = if (mensaje.esUsuario) Alignment.End else Alignment.Start
@@ -268,7 +271,7 @@ private fun BurbujaMensajeChat(mensaje: MensajeChat) {
                     style = MaterialTheme.typography.bodyMedium
                 )
 
-                // Tarjeta de Outfit Recomendado
+                // Tarjeta de Outfit Recomendado con Fotografía Real de Prenda
                 mensaje.outfitRecomendado?.let { outfit ->
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -284,10 +287,14 @@ private fun BurbujaMensajeChat(mensaje: MensajeChat) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(90.dp)
+                                    .height(100.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(outfit.colorHex))
                             ) {
+                                ImagenPrendaFashion(
+                                    producto = productoMuestra,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+
                                 Surface(
                                     color = MaterialTheme.colorScheme.secondary,
                                     shape = RoundedCornerShape(8.dp),
