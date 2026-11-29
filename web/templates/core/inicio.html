@@ -22,14 +22,14 @@
   <section class="hero hero-editorial">
     <div class="contenedor hero-editorial-grid">
       <div class="hero-contenido">
-        <span class="hero-eyebrow">Inteligencia textil · Colección de temporada</span>
-        <h1 class="hero-titulo">Del hilo a la idea. De la idea a la prenda.</h1>
-        <p class="hero-texto">ATELIER reúne catálogo, tendencias e inteligencia artificial para convertir tu inspiración en propuestas textiles reales y producibles.</p>
+        <span class="hero-eyebrow">Estudio digital de moda · materiales · tecnología</span>
+        <h1 class="hero-titulo">ATELIER: del hilo a una nueva forma de crear.</h1>
+        <p class="hero-texto">Explora prendas y textiles, descubre tendencias y transforma una idea en un diseño. ATELIER conecta inspiración, materiales y creación en un solo espacio.</p>
         <div class="hero-acciones">
-          <a class="btn btn-claro" href="{% url 'cuentas:acceder' %}">Iniciar sesión</a>
-          <a class="btn btn-borde-claro" href="{% url 'cuentas:registro' %}">Crear cuenta</a>
+          <a class="btn btn-claro" href="{% url 'catalogo:lista' %}">Explorar catálogo</a>
+          <a class="btn btn-borde-claro" href="{% url 'tendencias:lista' %}">Ver tendencias</a>
         </div>
-        <p class="hero-nota">Explora el catálogo y las tendencias sin registrarte. Crea tu cuenta cuando quieras guardar tus ideas.</p>
+        <p class="hero-nota">Explora sin registrarte. Inicia sesión o crea una cuenta para conversar con Atelier IA y guardar tus diseños.</p>
       </div>
       <div class="hero-editorial-imagen">
         {% if producto_portada.imagen %}
@@ -47,8 +47,8 @@
     <div class="contenedor">
       <div class="seccion-cabecera">
         <div>
-          <h2 class="seccion-titulo">Una plataforma pensada para crear</h2>
-          <p class="seccion-subtitulo" style="margin-bottom:0">Explora sin límites y guarda tu proceso cuando estés listo.</p>
+          <h2 class="seccion-titulo">Moda, materiales e ideas en un mismo taller</h2>
+          <p class="seccion-subtitulo" style="margin-bottom:0">Una identidad que une conocimiento textil, exploración y diseño asistido.</p>
         </div>
       </div>
       <div class="ventajas">
@@ -58,7 +58,7 @@
         </div>
         <div class="ventaja revelar">
           <h3>Catálogo transparente</h3>
-          <p>Prendas con su tipo, estilo, colores y tela, tal como están registradas en la API del backend.</p>
+          <p>Prendas con su tipo, estilo, color y materiales para explorar.</p>
         </div>
         <div class="ventaja revelar">
           <h3>Tendencias de temporada</h3>
@@ -122,7 +122,7 @@
       <div class="seccion-cabecera">
         <div>
           <h2 class="seccion-titulo">Piezas destacadas</h2>
-          <p class="seccion-subtitulo" style="margin-bottom:0">Prendas registradas en la API de ATELIER.</p>
+          <p class="seccion-subtitulo" style="margin-bottom:0">Prendas registradas en el catálogo de ATELIER.</p>
         </div>
         <a class="enlace-cabecera" href="{% url 'catalogo:lista' %}">Todo el catálogo →</a>
       </div>
@@ -174,7 +174,7 @@
       <div class="seccion-cabecera">
         <div>
           <h2 class="seccion-titulo">Novedades del catálogo</h2>
-          <p class="seccion-subtitulo" style="margin-bottom:0">Lo último registrado en el catálogo del backend.</p>
+          <p class="seccion-subtitulo" style="margin-bottom:0">Lo último que se incorporó al catálogo de ATELIER.</p>
         </div>
       </div>
       <div class="rejilla">
