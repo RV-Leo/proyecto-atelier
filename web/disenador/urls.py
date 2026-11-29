@@ -12,4 +12,5 @@ urlpatterns = [
     path('mensaje/<int:pk>/editar/', views.editar_mensaje, name='editar_mensaje'),
     path('historial/', views.historial, name='historial'),
     path('propuesta/<int:pk>/favorita/', views.alternar_favorita, name='alternar_favorita'),
+    path('propuesta/<int:pk>/descargar/', views.descargar_propuesta, name='descargar_propuesta'),
 ]

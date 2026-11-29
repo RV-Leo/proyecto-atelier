@@ -3,6 +3,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import OperationalError
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -113,6 +114,16 @@ def alternar_favorita(request, pk):
     else:
         messages.success(request, 'Propuesta quitada de favoritas.')
     return redirect(request.POST.get('next') or 'cuentas:perfil')
+
+
+@login_required
+def descargar_propuesta(request, pk):
+    """Descarga una imagen de diseño propia como archivo adjunto."""
+    propuesta = servicio_diseno.repository.propuesta_usuario(request.user, pk)
+    if not propuesta.imagen:
+        raise Http404('Esta propuesta no tiene una imagen disponible.')
+    nombre = propuesta.imagen.name.rsplit('/', 1)[-1].rsplit('\\', 1)[-1]
+    return FileResponse(propuesta.imagen.open('rb'), as_attachment=True, filename=nombre)
 
 
 @login_required

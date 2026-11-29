@@ -64,7 +64,10 @@
                 <div class="chat-imagen-cabecera"><strong>Diseño generado</strong><span class="insignia insignia-nuevo">IA</span></div>
                 {% if evento.objeto.imagen %}<img src="{{ evento.objeto.imagen.url }}" alt="{{ evento.objeto.resultado_resumen|default:evento.objeto.prompt }}" loading="lazy">{% else %}<img src="{% static 'img/placeholder.svg' %}" alt="Imagen no disponible">{% endif %}
                 {% if evento.objeto.resultado_resumen %}<p>{{ evento.objeto.resultado_resumen }}</p>{% endif %}
-                {% if evento.objeto.pk %}<form method="post" action="{% url 'disenador:alternar_favorita' evento.objeto.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}?c={{ conversacion.pk }}#chat"><button class="btn btn-ghost btn-compacto" type="submit">{% if evento.objeto.es_favorita %}★ Quitar de favoritas{% else %}☆ Guardar como favorita{% endif %}</button></form>{% endif %}
+                <div class="chat-imagen-acciones">
+                  {% if evento.objeto.imagen %}<a class="btn btn-primario btn-compacto" href="{% url 'disenador:descargar_propuesta' evento.objeto.pk %}">Descargar al dispositivo</a>{% endif %}
+                  {% if evento.objeto.pk %}<form method="post" action="{% url 'disenador:alternar_favorita' evento.objeto.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}?c={{ conversacion.pk }}#chat"><button class="btn btn-ghost btn-compacto" type="submit">{% if evento.objeto.es_favorita %}★ Quitar de favoritas{% else %}☆ Guardar como favorita{% endif %}</button></form>{% endif %}
+                </div>
               </article>
             {% endif %}
           {% endfor %}
