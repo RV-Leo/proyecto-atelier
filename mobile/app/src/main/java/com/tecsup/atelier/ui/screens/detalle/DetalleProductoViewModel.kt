@@ -1,0 +1,76 @@
+package com.tecsup.atelier.ui.screens.detalle
+
+import androidx.lifecycle.ViewModel
+import com.tecsup.atelier.ui.modelo.CarritoManager
+import com.tecsup.atelier.ui.modelo.Producto
+import com.tecsup.atelier.ui.modelo.VarianteColor
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+data class EstadoDetalleUi(
+    val producto: Producto? = null,
+    val esFavorito: Boolean = false,
+    val tallaSeleccionada: String = "M",
+    val colorSeleccionadoIndice: Int = 0,
+    val anguloFotoIndice: Int = 0,
+    val cantidad: Int = 1,
+    val mostrandoExitoAgregado: Boolean = false
+) {
+    val varianteColorActual: VarianteColor?
+        get() = producto?.variantesColor?.getOrNull(colorSeleccionadoIndice)
+}
+
+class DetalleProductoViewModel : ViewModel() {
+
+    private val _uiState = MutableStateFlow(EstadoDetalleUi())
+    val uiState: StateFlow<EstadoDetalleUi> = _uiState.asStateFlow()
+
+    fun inicializarProducto(producto: Producto) {
+        _uiState.update {
+            it.copy(
+                producto = producto,
+                esFavorito = producto.esFavorito,
+                tallaSeleccionada = "M",
+                colorSeleccionadoIndice = 0,
+                anguloFotoIndice = 0,
+                cantidad = 1,
+                mostrandoExitoAgregado = false
+            )
+        }
+    }
+
+    fun alternarFavorito() {
+        _uiState.update { it.copy(esFavorito = !it.esFavorito) }
+    }
+
+    fun seleccionarTalla(talla: String) {
+        _uiState.update { it.copy(tallaSeleccionada = talla) }
+    }
+
+    fun seleccionarColor(indice: Int) {
+        _uiState.update { it.copy(colorSeleccionadoIndice = indice) }
+    }
+
+    fun cambiarAnguloFoto(indice: Int) {
+        _uiState.update { it.copy(anguloFotoIndice = indice) }
+    }
+
+    fun incrementarCantidad() {
+        _uiState.update { it.copy(cantidad = it.cantidad + 1) }
+    }
+
+    fun decrementarCantidad() {
+        _uiState.update { if (it.cantidad > 1) it.copy(cantidad = it.cantidad - 1) else it }
+    }
+
+    fun agregarAlCarrito(alCompletar: () -> Unit) {
+        val estadoActual = _uiState.value
+        estadoActual.producto?.let { prod ->
+            CarritoManager.agregarProducto(prod, estadoActual.tallaSeleccionada, estadoActual.cantidad)
+            _uiState.update { it.copy(mostrandoExitoAgregado = true) }
+            alCompletar()
+        }
+    }
+}
