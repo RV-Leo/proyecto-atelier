@@ -113,4 +113,65 @@
     </div>
   </section>
 
+  <section class="seccion" aria-labelledby="actividad-agentes-titulo">
+    <div class="contenedor informe-actividad-grid">
+      <article class="carta carta-texto">
+        <div class="seccion-cabecera informe-actividad-cabecera">
+          <div>
+            <span class="seccion-etiqueta">Trazabilidad</span>
+            <h2 id="actividad-agentes-titulo" class="seccion-titulo">Notificaciones de agentes</h2>
+            <p class="seccion-subtitulo">Consulta qué especialista de Atelier IA atendió cada solicitud y cuándo.</p>
+          </div>
+          <span class="informe-actividad-total">{{ total_actividad_agentes }} eventos</span>
+        </div>
+        <div class="informe-actividad-lista" aria-live="polite">
+          {% for actividad in actividad_agentes %}
+            <div class="informe-actividad-item">
+              <span class="informe-actividad-punto {% if actividad.estado == 'fuera_dominio' %}informe-actividad-punto-aviso{% endif %}" aria-hidden="true"></span>
+              <div class="informe-actividad-detalle">
+                <strong>{{ actividad.agente }}</strong>
+                <span>{% if actividad.estado == 'fuera_dominio' %}Consulta fuera del alcance de ATELIER{% else %}Consulta atendida{% endif %}{% if actividad.usuario %} · {{ actividad.usuario.get_username }}{% endif %}</span>
+              </div>
+              <time datetime="{{ actividad.creada|date:'c' }}">{{ actividad.creada|date:'d/m/Y H:i' }}</time>
+            </div>
+          {% empty %}
+            <p class="informe-actividad-vacio">Todavía no hay actividad de agentes registrada. Las consultas nuevas aparecerán aquí.</p>
+          {% endfor %}
+        </div>
+      </article>
+
+      <article class="carta carta-texto">
+        <div class="seccion-cabecera informe-actividad-cabecera">
+          <div>
+            <span class="seccion-etiqueta">Administración</span>
+            <h2 class="seccion-titulo">Historial de cambios</h2>
+            <p class="seccion-subtitulo">Altas, modificaciones y eliminaciones hechas desde ATELIER o Django Admin.</p>
+          </div>
+          <span class="informe-actividad-total">{{ total_eventos_auditoria }} cambios</span>
+        </div>
+        <div class="informe-actividad-lista">
+          {% for evento in historial_administrativo %}
+            <div class="informe-actividad-item informe-auditoria-item">
+              <span class="informe-auditoria-accion">{{ evento.accion }}</span>
+              <div class="informe-actividad-detalle">
+                <strong>{{ evento.registro }}</strong>
+                <span>{{ evento.modulo }} · {{ evento.actor }} · {{ evento.origen }}</span>
+                {% if evento.origen == 'Administración Django' and evento.detalle %}
+                  <small>{{ evento.detalle }}</small>
+                {% elif evento.cambios %}
+                    <small>
+                      {% for cambio in evento.cambios %}{% if cambio.campo %}{{ cambio.campo }}: {{ cambio.antes|default:'—' }} → {{ cambio.despues|default:'—' }}{% else %}{{ cambio }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+                    </small>
+                {% endif %}
+              </div>
+              <time datetime="{{ evento.fecha|date:'c' }}">{{ evento.fecha|date:'d/m/Y H:i' }}</time>
+            </div>
+          {% empty %}
+            <p class="informe-actividad-vacio">Aún no hay cambios administrativos registrados.</p>
+          {% endfor %}
+        </div>
+      </article>
+    </div>
+  </section>
+
 {% endblock %}

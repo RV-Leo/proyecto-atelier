@@ -1249,6 +1249,31 @@ main { min-height: 55vh; }
 .gestion-admin-form-acciones .btn { min-height: 46px; }
 
 /* ---------- Acciones administrativas y salida de informes ---------- */
+
+.informe-actividad-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1.25rem; }
+.informe-actividad-grid > .carta { min-width: 0; }
+.informe-actividad-cabecera { align-items: flex-start; gap: 1rem; margin-bottom: 1.2rem; }
+.informe-actividad-cabecera .seccion-titulo { margin: .25rem 0; font-size: clamp(1.35rem, 2vw, 1.7rem); }
+.informe-actividad-cabecera .seccion-subtitulo { margin-bottom: 0; }
+.informe-actividad-total { flex: 0 0 auto; padding: .4rem .7rem; border: 1px solid var(--borde); border-radius: 999px; color: var(--marino); background: var(--gris-claro); font-size: .82rem; font-weight: 650; }
+.informe-actividad-lista { display: grid; }
+.informe-actividad-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: start; gap: .8rem; padding: .9rem 0; border-top: 1px solid var(--borde); }
+.informe-actividad-punto { width: 9px; height: 9px; margin-top: .35rem; border-radius: 50%; background: var(--exito); box-shadow: 0 0 0 4px rgba(38, 125, 91, .1); }
+.informe-actividad-punto-aviso { background: #b87931; box-shadow: 0 0 0 4px rgba(184, 121, 49, .12); }
+.informe-actividad-detalle { display: grid; gap: .22rem; min-width: 0; }
+.informe-actividad-detalle strong { overflow-wrap: anywhere; color: var(--marino); font-size: .94rem; }
+.informe-actividad-detalle > span, .informe-actividad-detalle small { color: var(--gris-texto); font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
+.informe-actividad-item time { color: var(--gris-texto); font-size: .76rem; white-space: nowrap; }
+.informe-auditoria-item { grid-template-columns: auto minmax(0, 1fr) auto; }
+.informe-auditoria-accion { min-width: 88px; padding: .28rem .5rem; border-radius: 7px; color: var(--marino); background: var(--gris-claro); font-size: .75rem; font-weight: 650; text-align: center; }
+.informe-actividad-vacio { margin: 0; padding: 1rem 0; color: var(--gris-texto); line-height: 1.55; }
+
+@media (max-width: 680px) {
+  .informe-actividad-cabecera { flex-direction: column; }
+  .informe-actividad-item, .informe-auditoria-item { grid-template-columns: 10px minmax(0, 1fr); }
+  .informe-auditoria-accion { grid-column: 1 / -1; justify-self: start; }
+  .informe-actividad-item time { grid-column: 2; }
+}
 .panel-acciones-rapidas {
   display: flex;
   align-items: center;

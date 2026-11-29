@@ -66,6 +66,8 @@ def descargar_informes(request):
         ('Inventario', 'Productos agotados', datos['agotados_productos']),
         ('Tendencias', 'Tendencias activas', datos['total_tendencias']),
         ('Diseño', 'Propuestas generadas', datos['total_propuestas']),
+        ('IA', 'Notificaciones de actividad de agentes', datos['total_actividad_agentes']),
+        ('Auditoría', 'Cambios administrativos registrados', datos['total_eventos_auditoria']),
         ('Colecciones', 'Colecciones registradas', datos['total_colecciones']),
     )
     for fila in resumen:
@@ -77,5 +79,16 @@ def descargar_informes(request):
         escribir_fila(('Estado del inventario', estado['etiqueta'], estado['total']))
     for tendencia in datos['tendencias_top']:
         escribir_fila(('Tendencias destacadas', tendencia.nombre, f'{tendencia.popularidad}%'))
+    for actividad in datos['actividad_agentes']:
+        escribir_fila((
+            'Actividad de agentes', actividad.creada.strftime('%d/%m/%Y %H:%M'),
+            f'{actividad.agente} · {actividad.get_estado_display()}'
+            + (f' · {actividad.usuario.get_username()}' if actividad.usuario else ''),
+        ))
+    for evento in datos['historial_administrativo']:
+        escribir_fila((
+            'Auditoría administrativa', evento['fecha'].strftime('%d/%m/%Y %H:%M'),
+            f"{evento['accion']} · {evento['registro']} · {evento['actor']} · {evento['origen']}",
+        ))
 
     return respuesta

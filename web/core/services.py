@@ -36,6 +36,7 @@ class CoreService:
             estado['ancho'] = round(estado['total'] / total_estado * 100)
         return {
             **datos,
+            **self.repository.actividad_informes(),
             'stock_bajo': stock_bajo,
             'grafico_categorias': grafico_categorias,
             'estados': estados,

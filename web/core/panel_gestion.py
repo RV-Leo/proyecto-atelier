@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.http import Http404, HttpResponseNotAllowed
@@ -16,6 +17,8 @@ from disenador.models import PropuestaDiseno
 from tendencias.models import Tendencia
 
 from .admin_forms import FORMULARIOS_GESTION, UsuarioNuevoAdminForm
+from .auditoria import registrar_cambio
+from .models import EventoAuditoria
 from .permisos import administrador_requerido
 
 
@@ -168,7 +171,13 @@ def formulario(request, recurso, pk=None):
     if request.method == 'POST':
         form = clase_formulario(request.POST, request.FILES, instance=objeto)
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                objeto_guardado = form.save()
+                accion = (
+                    EventoAuditoria.Accion.ACTUALIZAR if objeto is not None
+                    else EventoAuditoria.Accion.CREAR
+                )
+                registrar_cambio(request, objeto_guardado, accion, formulario=form)
             messages.success(request, f'El {config.singular} se guardó correctamente.')
             return redirect('panel:gestion', recurso=recurso)
     else:
@@ -192,7 +201,9 @@ def eliminar(request, recurso, pk):
 
     objeto = get_object_or_404(config.modelo, pk=pk)
     try:
-        objeto.delete()
+        with transaction.atomic():
+            registrar_cambio(request, objeto, EventoAuditoria.Accion.ELIMINAR)
+            objeto.delete()
     except ProtectedError:
         messages.error(request, f'No se puede eliminar el {config.singular} porque otros registros lo utilizan.')
         return redirect('panel:gestion', recurso=recurso)

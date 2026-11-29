@@ -1,12 +1,14 @@
 """Consultas de lectura para portada, informes y panel administrativo."""
 
 from django.contrib.auth import get_user_model
+from django.contrib.admin.models import LogEntry
 from django.db.models import Count, Sum
 
 from catalogo.models import Categoria, Material, Producto
 from cuentas.models import Coleccion
 from disenador.models import PropuestaDiseno
 from tendencias.models import Tendencia
+from .models import ActividadAgente, EventoAuditoria
 
 
 class CoreRepository:
@@ -46,6 +48,48 @@ class CoreRepository:
             'tendencias_top': list(
                 Tendencia.objects.filter(activa=True).order_by('-popularidad')[:6]
             ),
+        }
+
+    def actividad_informes(self, limite=25):
+        """Combina auditoría del panel propio y cambios del admin de Django."""
+        eventos = [
+            {
+                'fecha': evento.creada,
+                'actor': evento.actor.get_username() if evento.actor else 'Cuenta eliminada',
+                'accion': evento.get_accion_display(),
+                'modulo': evento.modelo,
+                'registro': evento.objeto,
+                'origen': 'Panel ATELIER',
+                'cambios': evento.cambios,
+            }
+            for evento in EventoAuditoria.objects.select_related('actor')[:limite]
+        ]
+        descripciones = {
+            LogEntry.ADDITION: 'Creación',
+            LogEntry.CHANGE: 'Actualización',
+            LogEntry.DELETION: 'Eliminación',
+        }
+        registros_django = LogEntry.objects.select_related('user', 'content_type')[:limite]
+        eventos.extend({
+            'fecha': registro.action_time,
+            'actor': registro.user.get_username() if registro.user_id else 'Cuenta eliminada',
+            'accion': descripciones.get(registro.action_flag, 'Cambio'),
+            'modulo': registro.content_type.name if registro.content_type_id else 'Registro',
+            'registro': registro.object_repr,
+            'origen': 'Administración Django',
+            'cambios': [],
+            'detalle': registro.get_change_message(),
+        } for registro in registros_django)
+        eventos.sort(key=lambda evento: evento['fecha'], reverse=True)
+
+        actividades_agentes = list(
+            ActividadAgente.objects.select_related('usuario')[:limite]
+        )
+        return {
+            'historial_administrativo': eventos[:limite],
+            'total_eventos_auditoria': EventoAuditoria.objects.count() + LogEntry.objects.count(),
+            'actividad_agentes': actividades_agentes,
+            'total_actividad_agentes': ActividadAgente.objects.count(),
         }
 
     def datos_panel(self):

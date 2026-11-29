@@ -1,5 +1,6 @@
 """Casos de uso del asistente de diseño."""
 
+from core.models import ActividadAgente
 from django.core.files.base import ContentFile
 from django.db import transaction
 from .ia_gateway import ClientePuenteIA, PuenteIAError
@@ -105,8 +106,15 @@ class DisenoService:
             raise PuenteIAError('La generación de imágenes requiere el proveedor de IA conectado.')
 
         contexto = contexto_catalogo(texto, request)
-        respuesta = self.puente_ia.conversar(mensajes, contexto=contexto)
-        return {'tipo': 'texto', 'respuesta': respuesta}
+        if hasattr(self.puente_ia, 'conversar_con_detalle'):
+            detalle = self.puente_ia.conversar_con_detalle(mensajes, contexto=contexto)
+        else:
+            detalle = {
+                'respuesta': self.puente_ia.conversar(mensajes, contexto=contexto),
+                'agente': 'ATELIER IA',
+                'estado': 'completado',
+            }
+        return {'tipo': 'texto', **detalle}
 
     def _guardar_respuesta(self, usuario, conversacion, texto, resultado):
         """Guarda la respuesta ya recibida en una transacción corta."""
@@ -135,6 +143,11 @@ class DisenoService:
             else:
                 self.repository.crear_mensaje(
                     conversacion, Mensaje.Rol.ASISTENTE, resultado['respuesta']
+                )
+                ActividadAgente.objects.create(
+                    agente=resultado.get('agente') or 'ATELIER IA',
+                    estado=resultado.get('estado') or ActividadAgente.Estado.COMPLETADO,
+                    usuario=usuario,
                 )
         return conversacion
 

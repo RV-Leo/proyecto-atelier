@@ -86,13 +86,22 @@ class ClientePuenteIA:
     """Envía el historial del chat al endpoint común de Atelier."""
 
     def conversar(self, mensajes, contexto=''):
+        resultado = self.conversar_con_detalle(mensajes, contexto)
+        return resultado['respuesta']
+
+    def conversar_con_detalle(self, mensajes, contexto=''):
+        """Devuelve la respuesta y metadatos del agente seleccionado en Spring."""
         respuesta = solicitar_backend(
             '/api/v1/ia/chat', cuerpo={'messages': mensajes, 'contexto': contexto}
         )
         texto = respuesta.get('respuesta') if isinstance(respuesta, dict) else None
         if not isinstance(texto, str) or not texto.strip():
             raise PuenteIAError('El backend de IA no devolvió una respuesta de texto.')
-        return texto.strip()
+        return {
+            'respuesta': texto.strip(),
+            'agente': respuesta.get('agente') or 'ATELIER IA',
+            'estado': respuesta.get('estado') or 'completado',
+        }
 
     def editar_imagen(self, prompt, imagen_base64, content_type='image/png'):
         respuesta = solicitar_backend(
