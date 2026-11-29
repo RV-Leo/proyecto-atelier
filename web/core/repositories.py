@@ -1,7 +1,7 @@
 """Consultas de lectura para portada, informes y panel administrativo."""
 
 from django.contrib.auth import get_user_model
-from django.contrib.admin.models import LogEntry
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.db.models import Count, Sum
 
 from catalogo.models import Categoria, Material, Producto
@@ -65,9 +65,9 @@ class CoreRepository:
             for evento in EventoAuditoria.objects.select_related('actor')[:limite]
         ]
         descripciones = {
-            LogEntry.ADDITION: 'Creación',
-            LogEntry.CHANGE: 'Actualización',
-            LogEntry.DELETION: 'Eliminación',
+            ADDITION: 'Creación',
+            CHANGE: 'Actualización',
+            DELETION: 'Eliminación',
         }
         registros_django = LogEntry.objects.select_related('user', 'content_type')[:limite]
         eventos.extend({
