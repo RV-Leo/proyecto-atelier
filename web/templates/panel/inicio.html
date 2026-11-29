@@ -26,6 +26,19 @@
         {% endfor %}
       </div>
 
+      <section class="panel-acciones-rapidas" aria-labelledby="acciones-rapidas-titulo">
+        <div>
+          <span class="seccion-etiqueta">Operación diaria</span>
+          <h2 id="acciones-rapidas-titulo">Acciones rápidas</h2>
+          <p>Agrega contenido o atiende alertas sin recorrer todo el panel.</p>
+        </div>
+        <div class="panel-acciones-rapidas-botones">
+          <a class="btn btn-primario btn-compacto" href="{% url 'panel:gestion_nuevo' 'productos' %}">+ Añadir producto</a>
+          <a class="btn btn-ghost btn-compacto" href="{% url 'panel:gestion_nuevo' 'materiales' %}">+ Añadir material</a>
+          <a class="btn btn-ghost btn-compacto" href="#inventario-alertas">Revisar alertas de stock</a>
+        </div>
+      </section>
+
       <div class="panel-seccion" id="gestion-contenidos">
         <div class="panel-seccion-cabecera">
           <h2>Gestión de contenidos</h2>
@@ -126,7 +139,7 @@
         </div>
       </div>
 
-      <div class="panel-seccion">
+      <div class="panel-seccion" id="inventario-alertas">
         <div class="panel-seccion-cabecera">
           <h2>Inventario con stock bajo</h2>
           <a class="enlace-cabecera" href="{% url 'panel:gestion' 'materiales' %}">Gestionar inventario</a>

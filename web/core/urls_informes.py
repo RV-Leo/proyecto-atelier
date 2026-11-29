@@ -7,5 +7,6 @@ from . import views
 app_name = 'informes'
 
 urlpatterns = [
+    path('descargar/', views.descargar_informes, name='descargar'),
     path('', views.informes, name='informes'),
 ]

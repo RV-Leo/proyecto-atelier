@@ -1,6 +1,10 @@
 """Vistas de la aplicación core: inicio y estadísticas del proyecto."""
 
+import csv
+
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 
 from .permisos import administrador_requerido, es_administrador
 from .services import CoreService
@@ -29,3 +33,49 @@ def inicio(request):
 def informes(request):
     """Estadísticas reales del proyecto a partir de la base de datos."""
     return render(request, 'core/informes.html', servicio_core.informes())
+
+
+@administrador_requerido
+def descargar_informes(request):
+    """Exporta los indicadores actuales como CSV compatible con hojas de cálculo."""
+    datos = servicio_core.informes()
+    respuesta = HttpResponse(content_type='text/csv; charset=utf-8')
+    respuesta.write('\ufeff')
+    respuesta['Content-Disposition'] = (
+        f'attachment; filename="informe-atelier-{timezone.localdate():%Y%m%d}.csv"'
+    )
+    writer = csv.writer(respuesta)
+
+    def escribir_fila(valores):
+        celdas = []
+        for valor in valores:
+            if isinstance(valor, str) and valor.lstrip().startswith(('=', '+', '-', '@')):
+                valor = "'" + valor
+            celdas.append(valor)
+        writer.writerow(celdas)
+
+    escribir_fila(('Sección', 'Indicador', 'Valor'))
+
+    resumen = (
+        ('Catálogo', 'Productos registrados', datos['total_productos']),
+        ('Catálogo', 'Tipos de producto', datos['total_tipos']),
+        ('Inventario', 'Materiales registrados', datos['total_materiales']),
+        ('Inventario', 'Existencia total de materiales', datos['stock_materiales']),
+        ('Inventario', 'Materiales agotados', datos['agotados']),
+        ('Inventario', 'Productos en existencia', datos['stock_productos']),
+        ('Inventario', 'Productos agotados', datos['agotados_productos']),
+        ('Tendencias', 'Tendencias activas', datos['total_tendencias']),
+        ('Diseño', 'Propuestas generadas', datos['total_propuestas']),
+        ('Colecciones', 'Colecciones registradas', datos['total_colecciones']),
+    )
+    for fila in resumen:
+        escribir_fila(fila)
+
+    for categoria in datos['grafico_categorias']:
+        escribir_fila(('Catálogo por categoría', categoria['nombre'], categoria['total']))
+    for estado in datos['estados']:
+        escribir_fila(('Estado del inventario', estado['etiqueta'], estado['total']))
+    for tendencia in datos['tendencias_top']:
+        escribir_fila(('Tendencias destacadas', tendencia.nombre, f'{tendencia.popularidad}%'))
+
+    return respuesta

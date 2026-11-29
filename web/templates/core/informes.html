@@ -8,7 +8,11 @@
       <div class="seccion-cabecera">
         <div>
           <h1 class="seccion-titulo">Informes</h1>
-          <p class="seccion-subtitulo" style="margin-bottom:0">Indicadores calculados a partir de la API del backend.</p>
+          <p class="seccion-subtitulo" style="margin-bottom:0">Indicadores actuales del catálogo, el inventario y la actividad de ATELIER.</p>
+        </div>
+        <div class="informe-acciones no-imprimir">
+          <a class="btn btn-ghost" href="{% url 'informes:descargar' %}">Descargar CSV</a>
+          <button class="btn btn-primario" type="button" onclick="window.print()">Imprimir informe</button>
         </div>
       </div>
 
@@ -45,7 +49,7 @@
         </div>
         <div class="metrica revelar">
           <div class="metrica-valor" data-contador="{{ total_tipos }}">0</div>
-          <div class="metrica-etiqueta">Tipos de prenda</div>
+          <div class="metrica-etiqueta">Tipos de producto</div>
         </div>
       </div>
     </div>
@@ -84,8 +88,8 @@
           {% endfor %}
         </div>
         <p style="margin-top:1rem;font-size:.9rem;color:var(--gris-texto)">
-          Stock total de materiales: <strong style="color:var(--marino)">{{ stock_materiales|floatformat:0 }}</strong> unidades ·
-          prendas analizadas: <strong style="color:var(--marino)">{{ analizadas }}</strong>
+          Existencia total de materiales: <strong style="color:var(--marino)">{{ stock_materiales|floatformat:0 }}</strong> ·
+          productos en inventario: <strong style="color:var(--marino)">{{ stock_productos }}</strong>
         </p>
       </div>
 
@@ -114,7 +118,7 @@
       <div class="nota-demo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
         <div>
-          <strong>Datos calculados en vivo.</strong> Los indicadores de catálogo e inventario se consultan por HTTP a la API del backend (PostgreSQL).
+          <strong>Datos calculados en vivo.</strong> Los indicadores se obtienen de los registros actuales de ATELIER.
         </div>
       </div>
     </div>

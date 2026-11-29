@@ -32,6 +32,7 @@ class CoreRepository:
         categorias = list(Categoria.objects.annotate(total=Count('productos')).filter(total__gt=0))
         return {
             'total_productos': Producto.objects.count(),
+            'total_tipos': Producto.objects.values('tipo').distinct().count(),
             'total_materiales': len(materiales),
             'total_tendencias': Tendencia.objects.filter(activa=True).count(),
             'total_propuestas': PropuestaDiseno.objects.count(),

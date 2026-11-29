@@ -1248,6 +1248,46 @@ main { min-height: 55vh; }
 .gestion-admin-form-acciones { grid-column: 1 / -1; justify-content: flex-end; padding-top: 1.1rem; border-top: 1px solid var(--borde); }
 .gestion-admin-form-acciones .btn { min-height: 46px; }
 
+/* ---------- Acciones administrativas y salida de informes ---------- */
+.panel-acciones-rapidas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  padding: 1.2rem 1.35rem;
+  border: 1px solid var(--borde);
+  border-left: 3px solid var(--marino);
+  border-radius: 14px;
+  background: var(--blanco);
+  box-shadow: 0 10px 28px rgba(16, 34, 56, .05);
+}
+.panel-acciones-rapidas h2 { margin: .25rem 0; color: var(--marino); font: 600 1.25rem var(--fuente-editorial); }
+.panel-acciones-rapidas p { margin: 0; color: var(--gris-texto); font-size: .88rem; }
+.panel-acciones-rapidas-botones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; }
+.informe-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.chat-imagen-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin: .75rem .25rem .15rem; }
+.chat-imagen-acciones form { margin: 0; }
+.chat-imagen-acciones .btn { min-height: 40px; }
+
+@media (max-width: 760px) {
+  .panel-acciones-rapidas { align-items: flex-start; flex-direction: column; }
+  .panel-acciones-rapidas-botones { width: 100%; justify-content: flex-start; }
+}
+
+@page { margin: 16mm; }
+@media print {
+  body { color: #102238 !important; background: #fff !important; font-size: 10pt; }
+  .cabecera, .pie, .mensajes, .no-imprimir, .boton-menu { display: none !important; }
+  main, .seccion, .fondo-claro { min-height: 0; padding: 0 !important; background: #fff !important; }
+  .contenedor { width: 100%; max-width: none; padding: 0 !important; }
+  .seccion-cabecera { margin-bottom: 12pt; }
+  .metrica, .carta, .grafico-fila { break-inside: avoid; box-shadow: none !important; }
+  .metrica-valor { color: #102238 !important; }
+  .barra, .barra span { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  a { color: #102238 !important; text-decoration: none !important; }
+}
+
 @media (max-width: 640px) {
   .gestion-admin-cabecera { align-items: flex-start; }
   .gestion-admin-acciones { width: 100%; }
