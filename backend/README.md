@@ -141,7 +141,7 @@ Esta lista depende de la rama `web`, pero aquí están las brechas que ya se emp
 
 ## 3. Supabase (PostgreSQL gestionado)
 
-El proyecto está preparado para conectar contra Supabase. Los tres parámetros `POSTGRES_URL`/`POSTGRES_USER`/`POSTGRES_PASSWORD` ya están en `application.properties` y son sobreescribibles por variables de entorno.
+El backend ya está conectado al proyecto Supabase real. Las variables canónicas son `SPRING_DATASOURCE_URL`/`SPRING_DATASOURCE_USERNAME`/`SPRING_DATASOURCE_PASSWORD`: prevalecen sobre `application-local.properties` y sobre los defaults `POSTGRES_*` de `application.properties`. La conexión usa el *session pooler* IPv4 de `sa-east-1`.
 
 ### Reglas críticas (no romper)
 
@@ -155,15 +155,24 @@ El proyecto está preparado para conectar contra Supabase. Los tres parámetros 
 ### Ejemplo de configuración
 
 ```bash
-export POSTGRES_URL='jdbc:postgresql://aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require'
-export POSTGRES_USER='postgres.abcdefghijklmnopqrst'
-export POSTGRES_PASSWORD='<tu-password-de-supabase>'
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+export SPRING_DATASOURCE_URL='jdbc:postgresql://aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require'
+export SPRING_DATASOURCE_USERNAME='postgres.TU_PROJECT_REF'
+export SPRING_DATASOURCE_PASSWORD='<tu-password-de-supabase>'
+export SPRING_FLYWAY_BASELINE_VERSION='0'
+./mvnw spring-boot:run
 ```
 
-### ¿Qué falta para verificar?
+### Guía paso a paso
 
-Necesito las credenciales (project ref + región + contraseña) para conectar de verdad y confirmar que Flyway y los 37 tests pasan contra Supabase. Si alguien las tiene, avísame y lo hago.
+La guía completa está en [`docs/supabase.md`](../docs/supabase.md): creación del proyecto, cadena de conexión, invitación del equipo, carga del esquema y de los datos, verificación y plan B.
+
+Para configurar el backend, copiar `application-supabase.properties.example` como `application-local.properties` y rellenar los placeholders. **No copiar el `application-local.properties` actual**: contiene claves de IA reales.
+
+### Estado actual (verificado)
+
+Conexión real confirmada por el *session pooler* IPv4 de `sa-east-1`. Flyway aplicó V1…V5 con `baseline-version=0`; el dump real cargó 20 prendas, 15 propuestas, 3 materiales y 2 tendencias (incluida la prenda 155). `/actuator/health` responde `UP` y `/api/v1/prendas` devuelve `total=20`. Django sincroniza su *read model* con `python manage.py sincronizar_catalogo` y la suite pasa con 85 tests.
+
+En Windows, `docs/scripts/conectar-supabase.ps1 -Probar` verifica la conexión leyendo la contraseña desde `%TEMP%\opencode\supabase.pwd` sin mostrarla.
 
 ---
 
@@ -183,11 +192,11 @@ Necesito las credenciales (project ref + región + contraseña) para conectar de
 
 | Tema | Próximo paso |
 |---|---|
-| **Supabase** | Pasar las credenciales y verificar conexión real + tests. |
+| **Supabase** | Rotar la contraseña usada en la configuración (estuvo en el chat) y actualizar `supabase.pwd`; después, pasar las imágenes a Storage. |
 | **Alineación modelo Django vs. API** | Decidir si `Producto` de Django se mapea a `Prenda` de la API o se mantiene aparte. |
 | **Endpoints que necesita Django** | Algunos ya están (paginación, filtros, slug); los agregados (`Sum(stock)`) quedan para después. |
 | **Push** | Los 5 commits ya están en la rama remota `feature/backend-api-inventario`. |
 
 ---
 
-*Última actualización: `014a7a0` — backend: paginación, filtros y slug para que la web consuma la API*
+*Última actualización: migración a Supabase verificada (esquema, datos reales, imágenes y sincronización Django).*

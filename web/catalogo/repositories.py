@@ -43,6 +43,9 @@ class CatalogoRepository:
             .distinct().order_by('estilo')
         )
 
+    def tipos(self):
+        return Producto.Tipo.values
+
     def relacionados(self, producto, limite=4):
         return Producto.objects.filter(categoria=producto.categoria).exclude(
             pk=producto.pk

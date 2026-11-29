@@ -1,0 +1,13 @@
+﻿Atelier - imagenes generadas con IA
+
+Descomprimir este ZIP en la raiz del repositorio proyecto-atelier.
+
+  backend/imagenes-diseno/  -> imagenes que sirve Spring Boot en /imagenes/**
+  web/media/propuestas/     -> copias que Django muestra en el chat
+
+Importante: solo sobreviven los archivos que existian en disco.
+Las imagen_url cuyo archivo no este aqui ya estaban rotas antes de la migracion.
+
+La demo usa la prenda 155: sus 2 imagenes SI estan incluidas.
+  2026-11-17/e229e248-5c3e-4b75-a55d-4ec963776afb.jpg
+  2026-11-17/a2881334-a044-478f-98f3-6bf8d63efbfc.jpg

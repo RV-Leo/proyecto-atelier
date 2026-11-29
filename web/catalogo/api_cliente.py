@@ -199,6 +199,41 @@ class Material:
 
 
 @dataclass(frozen=True)
+class Tendencia:
+    """Una tendencia de la API, con los campos que necesita el modelo local."""
+
+    id: int
+    titulo: str
+    region: str = ''
+    fuente: str = ''
+    url_origen: str = ''
+    imagen_url: str = ''
+    colores: str = ''
+    estilo: str = ''
+    tela: str = ''
+    capturado_en: str = ''
+
+    @property
+    def nombre(self) -> str:
+        return self.titulo
+
+    @classmethod
+    def desde_api(cls, datos: dict[str, Any]) -> 'Tendencia':
+        return cls(
+            id=datos.get('id'),
+            titulo=datos.get('titulo') or '',
+            region=datos.get('region') or '',
+            fuente=datos.get('fuente') or '',
+            url_origen=datos.get('urlOrigen') or '',
+            imagen_url=datos.get('imagenUrl') or '',
+            colores=datos.get('colores') or '',
+            estilo=datos.get('estilo') or '',
+            tela=datos.get('tela') or '',
+            capturado_en=datos.get('capturadoEn') or '',
+        )
+
+
+@dataclass(frozen=True)
 class Paginador:
     """Mínimo de ``django.core.paginator.Paginator`` que usan las plantillas."""
 
@@ -339,3 +374,9 @@ def listar_materiales(q: str | None = None, estado: str | None = None) -> list[M
     estado_api = estados.get((estado or '').strip().lower(), estado)
     datos = _get('materiales', _parametros(q=q, estado=estado_api)) or {'items': []}
     return [Material.desde_api(item) for item in datos.get('items', [])]
+
+
+def listar_tendencias() -> list[Tendencia]:
+    """Tendencias capturadas (la API devuelve todo si no se pagina)."""
+    datos = _get('tendencias') or {'items': []}
+    return [Tendencia.desde_api(item) for item in datos.get('items', [])]

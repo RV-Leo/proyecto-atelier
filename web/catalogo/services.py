@@ -29,6 +29,7 @@ class CatalogoService:
             'pagina': pagina,
             'categorias': self.repository.categorias(),
             'categoria_activa': categoria_activa,
+            'tipos': self.repository.tipos(),
             'estilos': self.repository.estilos(),
             'filtros': {
                 'q': filtros.get('q', ''),
