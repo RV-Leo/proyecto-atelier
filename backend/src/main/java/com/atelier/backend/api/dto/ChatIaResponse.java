@@ -1,5 +1,5 @@
 package com.atelier.backend.api.dto;
 
-/** Texto generado por el proveedor de IA. */
-public record ChatIaResponse(String respuesta) {
+/** Respuesta y especialista que atendió el turno. */
+public record ChatIaResponse(String respuesta, String agente, String estado) {
 }

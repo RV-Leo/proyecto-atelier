@@ -36,7 +36,9 @@ public class IaController {
         List<MensajeChat> mensajes = solicitud.messages().stream()
                 .map(mensaje -> new MensajeChat(mensaje.role(), mensaje.content()))
                 .toList();
-        return new ChatIaResponse(agentes.conversar(mensajes, solicitud.contexto()));
+        var resultado = agentes.conversarConEstado(mensajes, solicitud.contexto());
+        return new ChatIaResponse(
+                resultado.respuesta(), resultado.agente(), resultado.estado());
     }
 
     @PostMapping("/images/edits")
