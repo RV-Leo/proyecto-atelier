@@ -12,7 +12,7 @@
         </div>
         <div class="accesos-cuenta" style="gap:.5rem">
           <a class="btn btn-ghost btn-compacto" href="{% url 'panel:inicio' %}">Volver al panel</a>
-          <a class="btn btn-primario btn-compacto" href="{% url 'admin:auth_user_changelist' %}">Gestionar usuarios (Django)</a>
+          <a class="btn btn-primario btn-compacto" href="{% url 'panel:gestion' 'usuarios' %}">Gestionar usuarios</a>
         </div>
       </div>
 

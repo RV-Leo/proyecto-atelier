@@ -13,7 +13,7 @@
         </div>
         <div class="accesos-cuenta" style="gap:.5rem">
           <a class="btn btn-claro btn-compacto" href="{% url 'informes:informes' %}">Ver informes</a>
-          <a class="btn btn-ghost btn-compacto" style="border-color:rgba(255,255,255,.5);color:#fff" href="{% url 'admin:index' %}">Django Admin</a>
+          <a class="btn btn-borde-claro btn-compacto" href="#gestion-contenidos">Gestionar ATELIER</a>
         </div>
       </div>
 
@@ -26,37 +26,37 @@
         {% endfor %}
       </div>
 
-      <div class="panel-seccion">
+      <div class="panel-seccion" id="gestion-contenidos">
         <div class="panel-seccion-cabecera">
           <h2>Gestión de contenidos</h2>
-          <span style="color:var(--gris-texto);font-size:.9rem">Crea, edita y elimina registros desde el panel de Django.</span>
+          <span style="color:var(--gris-texto);font-size:.9rem">Administra los datos del catálogo, inventario y cuentas desde ATELIER.</span>
         </div>
         <div class="panel-acciones">
-          <a class="panel-accion" href="{% url 'admin:catalogo_producto_changelist' %}">
+          <a class="panel-accion" href="{% url 'panel:gestion' 'productos' %}">
             <div class="panel-accion-icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg></div>
             <div><strong>Productos</strong><span>Prendas, telas y accesorios</span></div>
           </a>
-          <a class="panel-accion" href="{% url 'admin:catalogo_categoria_changelist' %}">
+          <a class="panel-accion" href="{% url 'panel:gestion' 'categorias' %}">
             <div class="panel-accion-icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5h16v14H4zM4 9h16M10 9v10"/></svg></div>
             <div><strong>Categorías</strong><span>Organización del catálogo</span></div>
           </a>
-          <a class="panel-accion" href="{% url 'admin:catalogo_material_changelist' %}">
+          <a class="panel-accion" href="{% url 'panel:gestion' 'materiales' %}">
             <div class="panel-accion-icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
             <div><strong>Inventario</strong><span>Telas, materiales y avíos</span></div>
           </a>
-          <a class="panel-accion" href="{% url 'admin:tendencias_tendencia_changelist' %}">
+          <a class="panel-accion" href="{% url 'panel:gestion' 'tendencias' %}">
             <div class="panel-accion-icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 7h6v6"/></svg></div>
             <div><strong>Tendencias</strong><span>Colores, telas y estilos</span></div>
           </a>
-          <a class="panel-accion" href="{% url 'admin:disenador_propuestadiseno_changelist' %}">
+          <a class="panel-accion" href="{% url 'panel:gestion' 'propuestas' %}">
             <div class="panel-accion-icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3l2.2 5.2L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.8-.8L12 3z"/></svg></div>
             <div><strong>Diseños y propuestas</strong><span>Resultados del diseñador IA</span></div>
           </a>
-          <a class="panel-accion" href="{% url 'admin:cuentas_coleccion_changelist' %}">
+          <a class="panel-accion" href="{% url 'panel:gestion' 'colecciones' %}">
             <div class="panel-accion-icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5h16v14H4zM4 9h16M9 9v10"/></svg></div>
             <div><strong>Colecciones</strong><span>Conjuntos del catálogo y de clientes</span></div>
           </a>
-          <a class="panel-accion" href="{% url 'panel:usuarios' %}">
+          <a class="panel-accion" href="{% url 'panel:gestion' 'usuarios' %}">
             <div class="panel-accion-icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.3 3-6 7-6s7 2.7 7 6"/></svg></div>
             <div><strong>Usuarios y permisos</strong><span>Cuentas, grupos y roles</span></div>
           </a>
@@ -91,7 +91,7 @@
       <div class="panel-seccion">
         <div class="panel-seccion-cabecera">
           <h2>Productos recientes</h2>
-          <a class="enlace-cabecera" href="{% url 'admin:catalogo_producto_changelist' %}">Gestionar productos</a>
+          <a class="enlace-cabecera" href="{% url 'panel:gestion' 'productos' %}">Gestionar productos</a>
         </div>
         <div class="tabla-contenedor">
           <table class="tabla">
@@ -129,7 +129,7 @@
       <div class="panel-seccion">
         <div class="panel-seccion-cabecera">
           <h2>Inventario con stock bajo</h2>
-          <a class="enlace-cabecera" href="{% url 'admin:catalogo_material_changelist' %}">Gestionar inventario</a>
+          <a class="enlace-cabecera" href="{% url 'panel:gestion' 'materiales' %}">Gestionar inventario</a>
         </div>
         <div class="tabla-contenedor">
           <table class="tabla">
@@ -156,7 +156,7 @@
       <div class="panel-seccion">
         <div class="panel-seccion-cabecera">
           <h2>Tendencias destacadas</h2>
-          <a class="enlace-cabecera" href="{% url 'admin:tendencias_tendencia_changelist' %}">Gestionar tendencias</a>
+          <a class="enlace-cabecera" href="{% url 'panel:gestion' 'tendencias' %}">Gestionar tendencias</a>
         </div>
         <div class="tabla-contenedor">
           <table class="tabla">
@@ -183,7 +183,7 @@
       <div class="panel-seccion">
         <div class="panel-seccion-cabecera">
           <h2>Propuestas de diseño recientes</h2>
-          <a class="enlace-cabecera" href="{% url 'admin:disenador_propuestadiseno_changelist' %}">Ver todas</a>
+          <a class="enlace-cabecera" href="{% url 'panel:gestion' 'propuestas' %}">Ver todas</a>
         </div>
         <div class="tabla-contenedor">
           <table class="tabla">
@@ -210,7 +210,7 @@
       <div class="panel-seccion">
         <div class="panel-seccion-cabecera">
           <h2>Colecciones recientes</h2>
-          <a class="enlace-cabecera" href="{% url 'admin:cuentas_coleccion_changelist' %}">Gestionar colecciones</a>
+          <a class="enlace-cabecera" href="{% url 'panel:gestion' 'colecciones' %}">Gestionar colecciones</a>
         </div>
         <div class="tabla-contenedor">
           <table class="tabla">

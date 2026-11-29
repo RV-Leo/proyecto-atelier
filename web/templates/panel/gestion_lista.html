@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block titulo %}{{ config.nombre }} · Administración ATELIER{% endblock %}
+
+{% block contenido %}
+<section class="seccion">
+  <div class="contenedor gestion-admin">
+    <div class="seccion-cabecera gestion-admin-cabecera">
+      <div>
+        <span class="seccion-etiqueta">Administración · ATELIER</span>
+        <h1 class="seccion-titulo">{{ config.nombre }}</h1>
+        <p class="seccion-subtitulo">{{ config.descripcion }}</p>
+      </div>
+      <div class="gestion-admin-acciones">
+        <a class="btn btn-ghost" href="{% url 'panel:inicio' %}">Volver al panel</a>
+        {% if formulario_disponible %}<a class="btn btn-primario" href="{% url 'panel:gestion_nuevo' recurso %}">Añadir {{ config.singular }}</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="gestion-admin-resumen">
+      <span class="gestion-admin-punto" aria-hidden="true"></span>
+      <strong>{{ total }}</strong>
+      <span>{% if total == 1 %}registro{% else %}registros{% endif %} conectados al sistema</span>
+    </div>
+
+    <form class="gestion-admin-busqueda" method="get" role="search">
+      <label class="sr-only" for="gestion-buscar">Buscar {{ config.nombre|lower }}</label>
+      <input id="gestion-buscar" type="search" name="q" value="{{ consulta }}" placeholder="Buscar en {{ config.nombre|lower }}…">
+      <button class="btn btn-primario" type="submit">Buscar</button>
+      {% if consulta %}<a class="btn btn-ghost" href="{% url 'panel:gestion' recurso %}">Limpiar</a>{% endif %}
+    </form>
+
+    <div class="tabla-contenedor gestion-admin-tabla">
+      <table class="tabla">
+        <thead><tr>{% for columna in config.columnas %}<th>{{ columna.1 }}</th>{% endfor %}{% if config.editable or config.eliminable %}<th>Acciones</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for fila in filas %}
+            <tr>
+              {% for celda in fila.celdas %}<td>{{ celda.valor|default_if_none:'—'|capfirst }}</td>{% endfor %}
+              {% if config.editable or config.eliminable %}
+                <td class="gestion-admin-fila-acciones">
+                  {% if config.editable %}<a class="btn btn-ghost btn-compacto" href="{% url 'panel:gestion_editar' recurso fila.objeto.pk %}">Editar</a>{% endif %}
+                  {% if config.eliminable %}<form method="post" action="{% url 'panel:gestion_eliminar' recurso fila.objeto.pk %}">{% csrf_token %}<button class="btn btn-peligro btn-compacto" type="submit" data-confirmar="¿Eliminar este registro? Esta acción no se puede deshacer.">Eliminar</button></form>{% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% empty %}
+            <tr><td colspan="{% if config.editable or config.eliminable %}{{ config.columnas|length|add:1 }}{% else %}{{ config.columnas|length }}{% endif %}">
+              <div class="gestion-admin-vacio"><span aria-hidden="true">⌕</span><strong>{% if consulta %}No encontramos resultados{% else %}Aún no hay registros{% endif %}</strong><p>{% if consulta %}Prueba con otro término de búsqueda.{% elif formulario_disponible %}Puedes crear el primer registro con el botón de arriba.{% else %}Cuando existan registros aparecerán aquí.{% endif %}</p></div>
+            </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if total > 300 %}<p class="gestion-admin-nota">Se muestran los primeros 300 resultados. Usa el buscador para encontrar otros registros.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

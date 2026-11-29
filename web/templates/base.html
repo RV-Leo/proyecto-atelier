@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ATELIER · Inteligencia textil. Diseña prendas, explora tendencias y revisa si puedes producir tus ideas.">
   <title>{% block titulo %}ATELIER · Inteligencia textil{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261127-editorial-site-4">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261127-admin-screens-1">
   <link rel="icon" href="{% static 'img/placeholder.svg' %}" type="image/svg+xml">
 </head>
 <body>
@@ -25,11 +25,11 @@
       <nav class="navegacion" data-menu>
         <ul class="navegacion-enlaces">
           {% if es_administrador %}
-            <li><a href="{% url 'panel:inicio' %}" class="{% if request.resolver_match.app_name == 'panel' and request.resolver_match.view_name != 'panel:usuarios' %}activo{% endif %}">Dashboard</a></li>
-            <li><a href="{% url 'admin:catalogo_producto_changelist' %}">Productos</a></li>
-            <li><a href="{% url 'admin:tendencias_tendencia_changelist' %}">Tendencias</a></li>
-            <li><a href="{% url 'admin:catalogo_material_changelist' %}">Inventario</a></li>
-            <li><a href="{% url 'panel:usuarios' %}" class="{% if request.resolver_match.view_name == 'panel:usuarios' %}activo{% endif %}">Usuarios</a></li>
+            <li><a href="{% url 'panel:inicio' %}" class="{% if request.resolver_match.view_name == 'panel:inicio' %}activo{% endif %}">Dashboard</a></li>
+            <li><a href="{% url 'panel:gestion' 'productos' %}" class="{% if request.resolver_match.kwargs.recurso == 'productos' %}activo{% endif %}">Productos</a></li>
+            <li><a href="{% url 'panel:gestion' 'tendencias' %}" class="{% if request.resolver_match.kwargs.recurso == 'tendencias' %}activo{% endif %}">Tendencias</a></li>
+            <li><a href="{% url 'panel:gestion' 'materiales' %}" class="{% if request.resolver_match.kwargs.recurso == 'materiales' %}activo{% endif %}">Inventario</a></li>
+            <li><a href="{% url 'panel:gestion' 'usuarios' %}" class="{% if request.resolver_match.view_name == 'panel:usuarios' or request.resolver_match.kwargs.recurso == 'usuarios' %}activo{% endif %}">Usuarios</a></li>
             <li><a href="{% url 'informes:informes' %}" class="{% if request.resolver_match.view_name == 'informes:informes' %}activo{% endif %}">Informes</a></li>
           {% elif es_cliente %}
             <li><a href="{% url 'cuentas:panel' %}" class="{% if request.resolver_match.view_name == 'cuentas:panel' %}activo{% endif %}">Inicio</a></li>
@@ -109,7 +109,7 @@
             {% if es_administrador %}
               <li><a href="{% url 'panel:inicio' %}">Panel administrativo</a></li>
               <li><a href="{% url 'informes:informes' %}">Informes</a></li>
-              <li><a href="{% url 'admin:index' %}">Django Admin</a></li>
+              <li><a href="{% url 'panel:gestion' 'productos' %}">Gestionar catálogo</a></li>
             {% elif es_cliente %}
               <li><a href="{% url 'cuentas:panel' %}">Mi espacio</a></li>
               <li><a href="{% url 'cuentas:perfil' %}">Mi perfil</a></li>

@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block titulo %}{% if objeto %}Editar{% else %}Nuevo{% endif %} {{ config.singular }} · Administración ATELIER{% endblock %}
+
+{% block contenido %}
+<section class="seccion">
+  <div class="contenedor gestion-admin gestion-admin-formulario">
+    <div class="seccion-cabecera gestion-admin-cabecera">
+      <div>
+        <span class="seccion-etiqueta">Administración · {{ config.nombre }}</span>
+        <h1 class="seccion-titulo">{% if objeto %}Editar {{ config.singular }}{% else %}Añadir {{ config.singular }}{% endif %}</h1>
+        <p class="seccion-subtitulo">Los cambios se guardan en los datos de ATELIER gestionados por Django.</p>
+      </div>
+      <a class="btn btn-ghost" href="{% url 'panel:gestion' recurso %}">Volver al listado</a>
+    </div>
+
+    <div class="gestion-admin-form-card">
+      <form class="formulario formulario-ancho formulario-gestion" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="errores-no-campo">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}
+          <div class="campo{% if field.field.widget.input_type == 'checkbox' %} campo-checkbox{% endif %}">
+            {% if field.field.widget.input_type == 'checkbox' %}
+              <label class="gestion-admin-checkbox">{{ field }}<span>{{ field.label }}</span></label>
+            {% else %}
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            {% endif %}
+            {% if field.help_text %}<small class="ayuda">{{ field.help_text }}</small>{% endif %}
+            {% if field.errors %}<ul class="campo-errores">{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+        {% endfor %}
+        <div class="gestion-admin-form-acciones">
+          <a class="btn btn-ghost" href="{% url 'panel:gestion' recurso %}">Cancelar</a>
+          <button class="btn btn-primario" type="submit">Guardar {{ config.singular }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}
