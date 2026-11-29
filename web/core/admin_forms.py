@@ -39,10 +39,11 @@ class UsuarioNuevoAdminForm(UserCreationForm):
         }
 
 
-def _formulario(modelo, campos, etiquetas=None):
+def _formulario(modelo, campos, etiquetas=None, ayudas_extra=None):
     ayudas = {}
     if 'slug' in campos:
         ayudas['slug'] = 'Opcional. Déjalo vacío para generarlo automáticamente desde el nombre.'
+    ayudas.update(ayudas_extra or {})
     return modelform_factory(
         modelo,
         fields=campos,
@@ -66,7 +67,18 @@ FORMULARIOS_GESTION = {
     'materiales': _formulario(Material, (
         'nombre', 'slug', 'categoria', 'color', 'composicion', 'tipo_tela', 'cantidad',
         'unidad_medida', 'stock_minimo', 'precio_unitario', 'ubicacion',
-    )),
+    ), ayudas_extra={
+        'nombre': 'Nombre con el que identificarás el material en el inventario.',
+        'categoria': 'Grupo al que pertenece, por ejemplo: telas, hilos o avíos.',
+        'color': 'Color o estampado. Es opcional si el material no tiene uno específico.',
+        'composicion': 'Fibras o componentes, por ejemplo: 100 % algodón o algodón y lino.',
+        'tipo_tela': 'Tipo o acabado de la tela, por ejemplo: popelina, denim o satén.',
+        'cantidad': 'Existencia actual disponible. Usa la unidad seleccionada a la derecha.',
+        'unidad_medida': 'Elige cómo se controla el material: metro para tela por longitud, rollo para rollos completos, kilogramo para materiales por peso o unidad para piezas y avíos.',
+        'stock_minimo': 'Nivel de alerta: el inventario se considera bajo cuando llega a esta cantidad o menos.',
+        'precio_unitario': 'Costo de una unidad de medida seleccionada; usa la misma unidad del inventario.',
+        'ubicacion': 'Lugar donde se guarda, por ejemplo: almacén, estante o sección.',
+    }),
     'tendencias': _formulario(Tendencia, (
         'nombre', 'slug', 'descripcion', 'tipo', 'temporada', 'color', 'popularidad',
         'imagen', 'activa', 'orden',
