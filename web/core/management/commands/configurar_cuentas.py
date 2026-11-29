@@ -21,7 +21,7 @@ from core.permisos import GRUPO_ADMINISTRADORES, GRUPO_CLIENTES
 
 Usuario = get_user_model()
 
-APPS_CON_PERMISOS = ('catalogo', 'tendencias', 'disenador', 'cuentas', 'auth')
+APPS_CON_PERMISOS = ('disenador', 'cuentas', 'auth')
 
 CUENTAS = [
     {

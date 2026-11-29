@@ -1,8 +1,10 @@
 # Base de datos de Atelier
 
+> **Estado actual (2026-11-29):** la BD de negocio es el proyecto Supabase `nyhnchmjptviwvdxgror` y la guía canónica es [`docs/supabase.md`](supabase.md). Las secciones de PostgreSQL local que aparecen más abajo describen el esquema de partida, no el despliegue vigente. Django consume solo la API REST y mantiene su estado local en `web/db.sqlite3`.
+
 ## Regla de oro
 
-**Existe una sola fuente de verdad para los datos del negocio: PostgreSQL `atelier`, y solo el backend de Spring Boot la escribe.**
+**Existe una sola fuente de verdad para los datos del negocio: PostgreSQL en Supabase, y solo el backend de Spring Boot la escribe.**
 
 Django (la web) **no guarda prendas, materiales ni tendencias en su propia base**. Cuando necesita esos datos, los pide a la API REST del backend.
 
@@ -13,12 +15,12 @@ Web (Django) ────────┘                                    │
                                                           └──> Gateway IA (Django)
 ```
 
-Django sí necesita una base, pero **solo para sus tablas internas** (usuarios, sesiones, admin, migraciones). Para eso usamos **otra base PostgreSQL**: `atelier_web`. Nunca SQLite.
+Django sí necesita una base, pero **solo para su estado local** (usuarios, sesiones, admin, migraciones, colecciones/favoritos por slug e historial de IA). Por decisión del equipo, ese estado sigue en **SQLite**: `web/db.sqlite3`. Ya no hay tablas de catálogo en Django.
 
 | Base | Contenido | Quién escribe | Quién lee |
 |---|---|---|---|
-| `atelier` | `prenda`, `material`, `tendencia`, `propuesta_diseno`, `analisis_viabilidad`, `alternativa_stock`, `prenda_material` | Solo Spring Boot (Flyway + JPA) | Spring Boot; la web y el móvil **vía API** |
-| `atelier_web` | `auth_user`, `django_session`, `django_admin_log`, migraciones de Django | Solo Django | Solo Django |
+| Supabase (`public`) | `prenda`, `material`, `tendencia`, `propuesta_diseno`, `analisis_viabilidad`, `alternativa_stock`, `prenda_material` | Solo Spring Boot (Flyway + JPA) | Spring Boot; la web y el móvil **vía API** |
+| `web/db.sqlite3` | `auth_user`, `django_session`, `django_admin_log`, cuentas, colecciones, favoritos e historial de IA | Solo Django | Solo Django |
 
 > El backend real vive en la rama `feature/backend-api-inventario` y su esquema lo gestiona **Flyway**. `spring.jpa.hibernate.ddl-auto=validate`: Hibernate nunca crea ni altera columnas. Si cambias una entidad, se agrega una migración nueva.
 
@@ -37,10 +39,9 @@ Ejecutarlo como superusuario `postgres` (pide su contraseña):
 Crea:
 
 - rol `atelier` (contraseña `atelier`, **solo desarrollo local**)
-- base `atelier` (negocio)
-- base `atelier_web` (tablas internas de Django)
+- base `atelier` (esquema de referencia del negocio; el despliegue real está en Supabase)
 
-Es idempotente: si ya existen, no falla.
+Ya no crea `atelier_web`: las tablas internas de Django viven en `web/db.sqlite3`. Es idempotente: si ya existen, no falla.
 
 ### Verificar
 
@@ -122,34 +123,19 @@ Flyway crea el esquema, pero las tablas nacen **vacías**. Para tener las mismas
 
 ---
 
-## 3. Configurar la web (Django) — **sin SQLite**
+## 3. Configurar la web (Django) — estado actual
 
-Esto le corresponde a la encargada del frontend. En `web/`, los settings **no deben contener** `'ENGINE': 'django.db.backends.sqlite3'`.
+Django mantiene `DATABASES` con SQLite (`web/db.sqlite3`) para su estado local y NO se conecta a la BD de negocio. No hace falta instalar `psycopg` en la web.
 
-Reemplazar el bloque `DATABASES` por:
+Para apuntar al backend correcto, configurar (o dejar los defaults de `web/atelier/settings.py`):
 
-```python
-import os
-
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("DJANGO_DB_NAME", "atelier_web"),
-        "USER": os.environ.get("DJANGO_DB_USER", "atelier"),
-        "PASSWORD": os.environ.get("DJANGO_DB_PASSWORD", "atelier"),
-        "HOST": os.environ.get("DJANGO_DB_HOST", "localhost"),
-        "PORT": os.environ.get("DJANGO_DB_PORT", "5432"),
-    }
-}
+```powershell
+$env:ATELIER_API_BASE_URL = 'http://localhost:8080/api/v1'
+$env:ATELIER_API_USER = 'atelier'
+$env:ATELIER_API_PASSWORD = 'atelier-dev'
 ```
 
-Instalar el driver (Django 4.2+ usa psycopg 3):
-
-```bash
-pip install "psycopg[binary]"
-```
-
-Migraciones de Django (solo sus tablas internas):
+Migraciones de Django (solo sus tablas locales):
 
 ```bash
 python manage.py migrate
@@ -157,30 +143,18 @@ python manage.py migrate
 
 ### Los datos de negocio se piden a la API
 
-En Django **no** se define un modelo `Producto`/`Prenda` propio para el catálogo. Se consume el backend:
+En Django **no** se define un modelo `Producto`/`Prenda` propio para el catálogo. El único cliente HTTP es `web/catalogo/api_cliente.py`; equivalente a esto:
 
 ```python
-import os
-import requests
+from catalogo import api_cliente
 
-API = os.environ.get("API_BASE_URL", "http://localhost:8080/api/v1")
-AUTH = (os.environ.get("API_USER", "atelier"), os.environ.get("API_PASSWORD", "atelier-dev"))
+pagina = api_cliente.listar_prendas(pagina=1, tamano=12, q='boho')
+# {items, pagina, tamano, total, totalPaginas, ...} convertido a Pagina/Prenda
 
-def listar_prendas(pagina=0, tamano=10, q=None):
-    params = {"pagina": pagina, "tamano": tamano}
-    if q:
-        params["q"] = q
-    r = requests.get(f"{API}/prendas", params=params, auth=AUTH, timeout=5)
-    r.raise_for_status()
-    return r.json()          # {items, pagina, tamano, total, totalPaginas, ...}
-
-def prenda_por_slug(slug):
-    r = requests.get(f"{API}/prendas/slug/{slug}", auth=AUTH, timeout=5)
-    r.raise_for_status()
-    return r.json()
+prenda = api_cliente.obtener_por_slug('vestido-boho-de-lino')
 ```
 
-La API ya devuelve paginación, filtros (`q`, `estado`, `tipo`, `estilo`) y `slug`, justamente para que Django no necesite base de negocio propia.
+La API ya devuelve paginación (1-based), filtros (`q`, `estado`, `tipo`, `estilo`), `slug` e `imagenUrl`, justamente para que Django no necesite base de negocio propia.
 
 ---
 

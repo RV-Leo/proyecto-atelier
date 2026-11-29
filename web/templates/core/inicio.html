@@ -62,7 +62,7 @@
         </div>
         <div class="ventaja revelar">
           <h3>Tendencias de temporada</h3>
-          <p>Colores, tejidos y estilos con su popularidad para orientar tus próximas colecciones.</p>
+          <p>Colores, tejidos y estilos registrados para orientar tus próximas colecciones.</p>
         </div>
         <div class="ventaja revelar">
           <h3>Tu espacio privado</h3>
@@ -87,7 +87,7 @@
           <a class="chip revelar" href="{% url 'tendencias:lista' %}" style="--order: {{ forloop.counter }}">
             {% if tendencia.color %}<span class="burbuja" style="background:{{ tendencia.color }}"></span>{% endif %}
             {{ tendencia.nombre }}
-            <span class="chip-popularidad">{{ tendencia.popularidad }}%</span>
+            <span class="chip-popularidad">{{ tendencia.get_tipo_display }}</span>
           </a>
         {% empty %}
           <p style="color: var(--gris-texto)">Aún no hay tendencias registradas.</p>

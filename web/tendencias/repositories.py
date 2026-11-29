@@ -1,31 +1,26 @@
-"""Acceso a datos de tendencias."""
+"""Acceso a tendencias: se leen de la API, no de una tabla local."""
 
-from .models import Tendencia
-from django.db.models import Q
+from catalogo import api_cliente
 
 
 class TendenciasRepository:
     def activas(self):
-        return Tendencia.objects.filter(activa=True)
+        return [t for t in api_cliente.listar_tendencias() if t.activa]
 
     def temporadas(self):
-        return list(
-            Tendencia.objects.exclude(temporada='').values_list('temporada', flat=True)
-            .distinct().order_by('temporada')
-        )
+        return sorted({t.temporada for t in self.activas() if t.temporada})
 
     def buscar(self, filtros):
         tendencias = self.activas()
-        if filtros.get('q'):
-            tendencias = tendencias.filter(
-                Q(nombre__icontains=filtros['q'])
-                | Q(descripcion__icontains=filtros['q'])
-            )
-        if filtros.get('tipo'):
-            tendencias = tendencias.filter(tipo=filtros['tipo'])
-        if filtros.get('temporada'):
-            tendencias = tendencias.filter(temporada__icontains=filtros['temporada'])
-        return tendencias
+        q = (filtros.get('q') or '').strip().lower()
+        tipo = (filtros.get('tipo') or '').strip().upper()
+        temporada = (filtros.get('temporada') or '').strip().lower()
+        return [
+            t for t in tendencias
+            if (not q or q in t.nombre.lower() or q in t.descripcion.lower())
+            and (not tipo or t.tipo == tipo)
+            and (not temporada or temporada in t.temporada.lower())
+        ]
 
     def tipos(self):
-        return Tendencia.Tipo.choices
+        return api_cliente.Tendencia.TIPOS

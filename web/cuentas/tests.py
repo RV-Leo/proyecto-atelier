@@ -5,13 +5,19 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from catalogo.models import Categoria, Producto
+from catalogo.fakes_api import api_simulada, prenda
 from core.permisos import GRUPO_ADMINISTRADORES, es_administrador
 from disenador.models import PropuestaDiseno
 
 from .models import Coleccion, Favorito, Perfil
 
 Usuario = get_user_model()
+PRENDA_FALSA = prenda(id=1, nombre='Vestido de lino', slug='vestido-de-lino', tipo='vestido')
+
+
+def con_api(caso):
+    """Habilita una API simulada durante todo el test."""
+    caso.enterContext(api_simulada(prendas=[PRENDA_FALSA]))
 
 
 class CuentasConfiguracionTests(TestCase):
@@ -63,6 +69,9 @@ class RolesYAccesoTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command('configurar_cuentas', verbosity=0)
+
+    def setUp(self):
+        con_api(self)
 
     def test_administracion_inicia_sesion_y_va_al_panel(self):
         respuesta = self.client.post(
@@ -212,31 +221,31 @@ class PerfilTests(TestCase):
 class FavoritoTests(TestCase):
     def setUp(self):
         self.usuario = Usuario.objects.create_user('leo', password='clave-segura-123')
-        self.categoria = Categoria.objects.create(nombre='Vestidos')
-        self.producto = Producto.objects.create(
-            nombre='Vestido', descripcion='x', categoria=self.categoria, precio='10.00', unidades=3,
-        )
+        con_api(self)
 
     def test_favorito_requiere_sesion(self):
-        respuesta = self.client.post(reverse('cuentas:favorito_alternar', args=[self.producto.pk]))
+        respuesta = self.client.post(
+            reverse('cuentas:favorito_alternar', args=[PRENDA_FALSA.slug])
+        )
         self.assertEqual(respuesta.status_code, 302)
         self.assertIn(reverse('cuentas:acceder'), respuesta.url)
 
-    def test_favorito_alterna(self):
+    def test_favorito_alterna_guardando_el_slug(self):
         self.client.login(username='leo', password='clave-segura-123')
-        self.client.post(reverse('cuentas:favorito_alternar', args=[self.producto.pk]))
-        self.assertTrue(Favorito.objects.filter(usuario=self.usuario, producto=self.producto).exists())
-        self.client.post(reverse('cuentas:favorito_alternar', args=[self.producto.pk]))
-        self.assertFalse(Favorito.objects.filter(usuario=self.usuario, producto=self.producto).exists())
+        self.client.post(reverse('cuentas:favorito_alternar', args=[PRENDA_FALSA.slug]))
+        self.assertTrue(Favorito.objects.filter(
+            usuario=self.usuario, producto_slug=PRENDA_FALSA.slug
+        ).exists())
+        self.client.post(reverse('cuentas:favorito_alternar', args=[PRENDA_FALSA.slug]))
+        self.assertFalse(Favorito.objects.filter(
+            usuario=self.usuario, producto_slug=PRENDA_FALSA.slug
+        ).exists())
 
 
 class ColeccionTests(TestCase):
     def setUp(self):
         self.usuario = Usuario.objects.create_user('sofia', password='clave-segura-123')
-        self.categoria = Categoria.objects.create(nombre='Vestidos')
-        self.producto = Producto.objects.create(
-            nombre='Vestido', descripcion='x', categoria=self.categoria, precio='10.00', unidades=3,
-        )
+        con_api(self)
         self.client.login(username='sofia', password='clave-segura-123')
 
     def test_crear_coleccion(self):
@@ -247,25 +256,28 @@ class ColeccionTests(TestCase):
         self.assertEqual(coleccion.usuario, self.usuario)
         self.assertRedirects(respuesta, reverse('cuentas:coleccion_detalle', args=[coleccion.slug]))
 
-    def test_agregar_y_quitar_producto(self):
+    def test_agregar_y_quitar_producto_guarda_slugs(self):
         coleccion = Coleccion.objects.create(nombre='Cápsula', usuario=self.usuario)
         self.client.post(
             reverse('cuentas:coleccion_agregar_producto', args=[coleccion.slug]),
-            {'producto_id': self.producto.pk},
+            {'producto_id': PRENDA_FALSA.slug},
         )
-        self.assertIn(self.producto, coleccion.productos.all())
+        coleccion.refresh_from_db()
+        self.assertEqual(coleccion.productos_slugs, [PRENDA_FALSA.slug])
+        self.assertEqual([p.slug for p in coleccion.productos.all()], [PRENDA_FALSA.slug])
         self.client.post(
             reverse('cuentas:coleccion_quitar_producto', args=[coleccion.slug]),
-            {'producto_id': self.producto.pk},
+            {'producto_id': PRENDA_FALSA.slug},
         )
-        self.assertNotIn(self.producto, coleccion.productos.all())
+        coleccion.refresh_from_db()
+        self.assertEqual(coleccion.productos_slugs, [])
 
     def test_no_se_puede_tocar_coleccion_ajena(self):
         otra = Usuario.objects.create_user('intrusa', password='clave-segura-123')
         coleccion = Coleccion.objects.create(nombre='Ajena', usuario=otra)
         respuesta = self.client.post(
             reverse('cuentas:coleccion_agregar_producto', args=[coleccion.slug]),
-            {'producto_id': self.producto.pk},
+            {'producto_id': PRENDA_FALSA.slug},
         )
         self.assertEqual(respuesta.status_code, 404)
 
@@ -281,6 +293,9 @@ class SeparacionDeExperienciasTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command('configurar_cuentas', verbosity=0)
+
+    def setUp(self):
+        con_api(self)
 
     def test_visitante_ve_portada_publica(self):
         respuesta = self.client.get(reverse('core:inicio'))

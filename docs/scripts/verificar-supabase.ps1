@@ -4,12 +4,16 @@
   Uso:
     .\docs\scripts\verificar-supabase.ps1              # solo BD
     .\docs\scripts\verificar-supabase.ps1 -Backend     # + API REST local
-    .\docs\scripts\verificar-supabase.ps1 -Sync        # + sincronizar read model Django
+    .\docs\scripts\verificar-supabase.ps1 -Web         # + Django leyendo solo la API
+    .\docs\scripts\verificar-supabase.ps1 -Backend -Web
+
+  -Sync se conserva como alias de -Web (antes sincronizaba un read model local).
 
   La contraseña se lee de %TEMP%\opencode\supabase.pwd y nunca se muestra.
 #>
 param(
     [switch]$Backend,
+    [switch]$Web,
     [switch]$Sync
 )
 
@@ -75,20 +79,27 @@ if ($Backend) {
     '--- API REST: omitida (usa -Backend) ---'
 }
 
-if ($Sync) {
-    '--- Read model de Django ---'
+if ($Web -or $Sync) {
+    '--- Web (Django API-first, sin catalogo local) ---'
+    $codigo = 'from catalogo import api_cliente; print(api_cliente.listar_prendas(tamano=1).paginator.count)'
     try {
         Push-Location (Join-Path $repo 'web')
-        $out = python manage.py sincronizar_catalogo 2>&1
-        "OK   sincronizar_catalogo : $out"
+        $out = python manage.py shell -c $codigo 2>&1
+        $ultima = (($out -split "\r?\n" | Where-Object { $_.Trim() } | Select-Object -Last 1) -as [string]).Trim()
+        if ($LASTEXITCODE -eq 0 -and $ultima -eq '20') {
+            "OK   Django lee el catalogo desde la API : total=20"
+        } else {
+            "FAIL Django lee el catalogo desde la API : $out"
+            $fail++
+        }
     } catch {
-        "FAIL sincronizar_catalogo : $($_.Exception.Message)"
+        "FAIL Django lee el catalogo desde la API : $($_.Exception.Message)"
         $fail++
     } finally {
         Pop-Location
     }
 } else {
-    '--- Read model de Django: omitido (usa -Sync) ---'
+    '--- Web: omitida (usa -Web) ---'
 }
 
 ''

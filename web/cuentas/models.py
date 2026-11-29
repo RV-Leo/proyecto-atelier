@@ -8,6 +8,35 @@ from django.dispatch import receiver
 from django.utils.text import slugify
 
 
+class _ProductosGuardados:
+    """Interfaz mínima para que las plantillas sigan usando .all() y .count().
+
+    Guardamos solo slugs: la prenda se reconstruye desde la API cada vez que se
+    necesita, así que no hay copia del catálogo en SQLite.
+    """
+
+    def __init__(self, slugs):
+        self.slugs = list(slugs or [])
+
+    def all(self):
+        from catalogo import api_cliente
+        productos = []
+        for slug in self.slugs:
+            try:
+                producto = api_cliente.obtener_por_slug(slug)
+            except api_cliente.ApiNoDisponible:
+                producto = None
+            if producto:
+                productos.append(producto)
+        return productos
+
+    def __iter__(self):
+        return iter(self.all())
+
+    def count(self):
+        return len(self.slugs)
+
+
 class Perfil(models.Model):
     """Información complementaria del usuario."""
 
@@ -49,7 +78,9 @@ class Coleccion(models.Model):
     slug = models.SlugField('slug', max_length=120, blank=True)
     descripcion = models.TextField('descripción', blank=True)
     imagen = models.ImageField('imagen', upload_to='colecciones/', blank=True)
-    productos = models.ManyToManyField('catalogo.Producto', blank=True, related_name='colecciones')
+    productos_slugs = models.JSONField(
+        'prendas guardadas (slugs de la API)', default=list, blank=True
+    )
     es_recomendada = models.BooleanField('colección recomendada', default=False)
     creada = models.DateTimeField('creada', auto_now_add=True)
 
@@ -72,6 +103,11 @@ class Coleccion(models.Model):
             self.slug = slug
         super().save(*args, **kwargs)
 
+    @property
+    def productos(self):
+        """Las prendas se resuelven por slug contra la API; no hay tabla local."""
+        return _ProductosGuardados(self.productos_slugs)
+
 
 class Favorito(models.Model):
     """Producto marcado como favorito por un usuario."""
@@ -81,11 +117,7 @@ class Favorito(models.Model):
         on_delete=models.CASCADE,
         related_name='favoritos',
     )
-    producto = models.ForeignKey(
-        'catalogo.Producto',
-        on_delete=models.CASCADE,
-        related_name='favoritos',
-    )
+    producto_slug = models.SlugField('slug de la prenda en la API', max_length=140)
     creada = models.DateTimeField('creada', auto_now_add=True)
 
     class Meta:
@@ -93,11 +125,20 @@ class Favorito(models.Model):
         verbose_name_plural = 'favoritos'
         ordering = ['-creada']
         constraints = [
-            models.UniqueConstraint(fields=['usuario', 'producto'], name='uniq_favorito_usuario_producto'),
+            models.UniqueConstraint(fields=['usuario', 'producto_slug'], name='uniq_favorito_usuario_producto'),
         ]
 
     def __str__(self):
-        return f'{self.usuario} → {self.producto}'
+        return f'{self.usuario} → {self.producto_slug}'
+
+    @property
+    def producto(self):
+        """La prenda se resuelve por slug contra la API; no hay tabla local."""
+        from catalogo import api_cliente
+        try:
+            return api_cliente.obtener_por_slug(self.producto_slug)
+        except api_cliente.ApiNoDisponible:
+            return None
 
 
 @receiver(post_save, sender=User)

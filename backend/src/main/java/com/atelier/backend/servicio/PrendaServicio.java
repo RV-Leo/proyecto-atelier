@@ -20,10 +20,12 @@ import com.atelier.backend.dominio.EstadoPrenda;
 import com.atelier.backend.dominio.Material;
 import com.atelier.backend.dominio.Prenda;
 import com.atelier.backend.dominio.PrendaMaterial;
+import com.atelier.backend.dominio.PropuestaDiseno;
 import com.atelier.backend.dominio.Slug;
 import com.atelier.backend.repositorio.MaterialRepository;
 import com.atelier.backend.repositorio.PrendaMaterialRepository;
 import com.atelier.backend.repositorio.PrendaRepository;
+import com.atelier.backend.repositorio.PropuestaDisenoRepository;
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.Predicate;
@@ -43,14 +45,17 @@ public class PrendaServicio {
     private final PrendaRepository prendas;
     private final PrendaMaterialRepository fichaTecnica;
     private final MaterialRepository materiales;
+    private final PropuestaDisenoRepository propuestas;
 
     public PrendaServicio(
             PrendaRepository prendas,
             PrendaMaterialRepository fichaTecnica,
-            MaterialRepository materiales) {
+            MaterialRepository materiales,
+            PropuestaDisenoRepository propuestas) {
         this.prendas = prendas;
         this.fichaTecnica = fichaTecnica;
         this.materiales = materiales;
+        this.propuestas = propuestas;
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +67,7 @@ public class PrendaServicio {
         if (pagina == null) {
             List<PrendaResponse> todas = prendas.findAll(filtros, Sort.by("creadoEn").descending())
                     .stream()
-                    .map(PrendaResponse::desde)
+                    .map(this::aRespuesta)
                     .toList();
             return PaginaResponse.completa(todas);
         }
@@ -70,7 +75,7 @@ public class PrendaServicio {
         // Las prendas más recientes primero, que es como las lista el catálogo.
         Pageable pageable = PaginaResponse.aPageable(
                 pagina, tamano, Sort.by("creadoEn").descending());
-        return PaginaResponse.desde(prendas.findAll(filtros, pageable).map(PrendaResponse::desde));
+        return PaginaResponse.desde(prendas.findAll(filtros, pageable).map(this::aRespuesta));
     }
 
     /** Mismos filtros que la web aplica en su catálogo. */
@@ -104,14 +109,15 @@ public class PrendaServicio {
 
     @Transactional(readOnly = true)
     public PrendaResponse obtener(Long id) {
-        return PrendaResponse.desde(obtenerEntidad(id));
+        return aRespuesta(obtenerEntidad(id));
     }
 
     /** Búsqueda por slug, que es como la web abre el detalle de una prenda. */
     @Transactional(readOnly = true)
     public PrendaResponse obtenerPorSlug(String slug) {
-        return PrendaResponse.desde(prendas.findBySlug(slug)
-                .orElseThrow(() -> new EntityNotFoundException("No existe la prenda " + slug)));
+        Prenda prenda = prendas.findBySlug(slug)
+                .orElseThrow(() -> new EntityNotFoundException("No existe la prenda " + slug));
+        return aRespuesta(prenda);
     }
 
     public PrendaResponse crear(PrendaRequest datos) {
@@ -124,14 +130,14 @@ public class PrendaServicio {
         prenda.setTela(datos.tela());
         prenda.setDescripcion(datos.descripcion());
         prenda.setEstado(EstadoPrenda.BORRADOR);
-        return PrendaResponse.desde(prendas.save(prenda));
+        return aRespuesta(prendas.save(prenda));
     }
 
     /** Cambia el estado del ciclo de vida de la prenda. */
     public PrendaResponse cambiarEstado(Long id, EstadoPrenda estado) {
         Prenda prenda = obtenerEntidad(id);
         prenda.setEstado(estado);
-        return PrendaResponse.desde(prendas.save(prenda));
+        return aRespuesta(prendas.save(prenda));
     }
 
     /**
@@ -176,6 +182,14 @@ public class PrendaServicio {
                 .orElseThrow(() -> new EntityNotFoundException(
                         "La prenda " + prendaId + " no usa el material " + materialId));
         fichaTecnica.delete(fila);
+    }
+
+    /** La web necesita la imagen sin consultar otra vez por cada prenda. */
+    private PrendaResponse aRespuesta(Prenda prenda) {
+        String imagen = propuestas.findFirstByPrendaIdOrderByCreadoEnDesc(prenda.getId())
+                .map(PropuestaDiseno::getImagenUrl)
+                .orElse(null);
+        return PrendaResponse.desde(prenda, imagen);
     }
 
     private PrendaMaterialResponse aRespuesta(PrendaMaterial fila) {

@@ -82,7 +82,7 @@ Copiar `backend/src/main/resources/application-supabase.properties.example` como
 Desde la raíz del repo, con el backend levantado:
 
 ```powershell
-.\docs\scripts\verificar-supabase.ps1 -Backend -Sync
+.\docs\scripts\verificar-supabase.ps1 -Backend -Web
 ```
 
 Comprueba, sin mostrar secretos:
@@ -92,7 +92,7 @@ Comprueba, sin mostrar secretos:
 - conteos reales: `20 | 15 | 3 | 2`;
 - prenda `155` presente;
 - `/actuator/health` → `UP` y `/api/v1/prendas` → `total=20`;
-- `sincronizar_catalogo` (read model de Django).
+- Django leyendo el catálogo únicamente desde la API REST (sin copia local).
 
 También se puede verificar desde el **SQL Editor** de Supabase:
 
@@ -109,7 +109,7 @@ SELECT (SELECT count(*) FROM public.prenda) AS prendas,
 
 ## 5. Reglas para el equipo
 
-- La BD de negocio es Supabase; **Django sigue en SQLite** y solo sincroniza por API (`sincronizar_catalogo`).
+- La BD de negocio es Supabase; **Django consume solo la API REST** y conserva en SQLite únicamente usuarios, sesiones, colecciones/favoritos (por slug) y el historial de IA.
 - No editar migraciones V1–V5 ya aplicadas; si hace falta un cambio, crear `V6__*.sql`.
 - No subir contraseñas, claves de IA ni `application-local.properties` a Git.
 - Si el proyecto Free se pausa por inactividad: dashboard → **Restore** y volver a verificar antes de usarlo.

@@ -1,4 +1,8 @@
-"""Configuración de Django Admin para cuentas (perfil, colecciones, favoritos)."""
+"""Configuración de Django Admin para cuentas (perfil, colecciones, favoritos).
+
+Los favoritos y las colecciones guardan slugs de la API: el catálogo no está
+en esta base de datos y el admin solo muestra esos identificadores.
+"""
 
 from django.contrib import admin
 
@@ -17,16 +21,16 @@ class ColeccionAdmin(admin.ModelAdmin):
     list_display = ['nombre', 'usuario', 'es_recomendada', 'cantidad_productos', 'creada']
     list_filter = ['es_recomendada', 'creada']
     search_fields = ['nombre', 'descripcion', 'usuario__username']
-    filter_horizontal = ['productos']
     list_editable = ['es_recomendada']
+    readonly_fields = ['productos_slugs']
 
     @admin.display(description='Productos')
     def cantidad_productos(self, objeto):
-        return objeto.productos.count()
+        return len(objeto.productos_slugs)
 
 
 @admin.register(Favorito)
 class FavoritoAdmin(admin.ModelAdmin):
-    list_display = ['usuario', 'producto', 'creada']
-    search_fields = ['usuario__username', 'producto__nombre']
+    list_display = ['usuario', 'producto_slug', 'creada']
+    search_fields = ['usuario__username', 'producto_slug']
     list_filter = ['creada']

@@ -171,10 +171,9 @@ AI_BACKEND_IMAGE_TIMEOUT = int(os.environ.get('ATELIER_BACKEND_IMAGE_TIMEOUT', '
 
 # API REST del backend (catálogo de negocio)
 # ------------------------------------------
-# catalogo/api_cliente.py y core/management/commands/sincronizar_catalogo.py
-# consumen estos valores. Antes no existían y el cliente HTTP fallaba con
-# AttributeError.
-# Se reutilizan las credenciales del puente de IA: son el mismo backend.
+# catalogo/api_cliente.py consume estos valores: es el único punto de la web
+# que lee el catálogo de negocio. Se reutilizan las credenciales del puente de
+# IA porque apuntan al mismo backend.
 API_BASE_URL = os.environ.get(
     'ATELIER_API_BASE_URL', AI_BACKEND_URL.rstrip('/') + '/api/v1'
 )

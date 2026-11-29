@@ -10,10 +10,9 @@ import random
 import re
 import base64
 from urllib.parse import urlparse
-from django.db.models import Q
-from catalogo.models import Producto
 
 from django.conf import settings
+from catalogo import api_cliente
 
 from catalogo.repositories import CatalogoRepository
 from core.placeholder import generar_textura_tela
@@ -217,30 +216,31 @@ def contexto_catalogo(texto, request=None):
                'me', 'puedes', 'puedo', 'recomiendas', 'recomendar', 'dime', 'hola', 'favor'}
     palabras = [p for p in re.findall(r'[\wáéíóúñ]+', texto.lower())
                 if len(p) > 2 and p not in ignorar]
-    consulta = Producto.objects.all()
-    no_hubo_coincidencia = False
+    try:
+        productos = api_cliente.listar_todas_prendas()
+    except api_cliente.ApiNoDisponible:
+        return ('El catálogo de ATELIER no está disponible en este momento. '
+                'No inventes prendas, precios ni existencias.')
     if palabras:
-        filtro = Q()
-        for palabra in palabras[:8]:
-            filtro |= Q(nombre__icontains=palabra) | Q(descripcion__icontains=palabra) | Q(
-                composicion__icontains=palabra
-            ) | Q(color__icontains=palabra) | Q(tipo__icontains=palabra)
-        productos = list(consulta.filter(filtro).distinct()[:5])
-        no_hubo_coincidencia = not productos
+        coincidentes = [
+            p for p in productos
+            if any(palabra in ' '.join((p.nombre, p.descripcion, p.colores,
+                                         p.tela, p.estilo, p.tipo)).lower()
+                   for palabra in palabras[:8])
+        ]
     else:
-        productos = list(consulta.order_by('-es_destacado', '-actualizado')[:5])
-    if no_hubo_coincidencia:
+        coincidentes = productos[:5]
+    if not coincidentes:
         return ('No se encontraron productos que coincidan con la búsqueda de la persona en el catálogo actual. '
                 'Dile con claridad que no aparece un resultado para esa consulta y pregúntale si quiere probar '
                 'con otro tipo, color o material. No sugieras nombres, precios ni stock que no estén confirmados.')
     lineas = []
-    for p in productos:
-        disponibilidad = 'disponible' if p.disponible else 'agotado'
+    for p in coincidentes[:5]:
         enlace = request.build_absolute_uri(p.get_absolute_url()) if request else p.get_absolute_url()
         lineas.append(
-            f'- {p.nombre} ({p.get_tipo_display()}): S/ {p.precio}; {disponibilidad}; '
-            f'stock {p.unidades}; color {p.color or "no indicado"}; '
-            f'composición {p.composicion or "no indicada"}; {p.descripcion[:220]}; enlace {enlace}'
+            f'- {p.nombre} ({p.get_tipo_display()}): estado {p.get_estado_display()}; '
+            f'color {p.colores or "no indicado"}; tela {p.tela or "no indicada"}; '
+            f'estilo {p.estilo or "no indicado"}; {p.descripcion[:220]}; enlace {enlace}'
         )
-    return ('Catálogo real de ATELIER (usa solo estos datos para responder sobre productos, '
-            'precios y existencias; si no aparece el artículo, dilo claramente):\n' + '\n'.join(lineas))
+    return ('Catálogo real de ATELIER, leído desde la API (usa solo estos datos para responder '
+            'sobre prendas; si no aparece el artículo, dilo claramente):\n' + '\n'.join(lineas))

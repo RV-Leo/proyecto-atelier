@@ -13,6 +13,17 @@
         </div>
       </div>
 
+      {% if error_api %}
+        <div class="nota-demo" role="alert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          <div>
+            <strong>No se pudieron cargar las tendencias.</strong>
+            {{ error_api }}
+            Revisa que el backend esté en marcha y que <code>API_BASE_URL</code> apunte a él.
+          </div>
+        </div>
+      {% endif %}
+
       <form class="filtros" method="get" action="{% url 'tendencias:lista' %}">
         <input type="search" name="q" value="{{ filtros.q }}" placeholder="Buscar tendencia…" aria-label="Buscar tendencia">
         <select name="tipo" aria-label="Tipo de tendencia">
@@ -54,9 +65,8 @@
               </h3>
               <p class="carta-descripcion">{{ tendencia.descripcion }}</p>
               <div class="carta-pie">
-                <span style="font-size:.85rem;color:var(--gris-texto)"><strong>{{ tendencia.popularidad }}%</strong> de popularidad</span>
+                <span style="font-size:.85rem;color:var(--gris-texto)">{{ tendencia.region|default:tendencia.fuente|default:'Tendencia registrada' }}</span>
               </div>
-              <div class="barra"><span style="width: {{ tendencia.popularidad }}%"></span></div>
             </div>
           </article>
           {% endfor %}

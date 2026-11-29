@@ -17,9 +17,15 @@ public record PrendaResponse(
         String descripcion,
         EstadoPrenda estado,
         Instant creadoEn,
-        Instant actualizadoEn) {
+        Instant actualizadoEn,
+        String imagenUrl) {
 
     public static PrendaResponse desde(Prenda p) {
+        return desde(p, null);
+    }
+
+    /** Incluye la última propuesta generada para que la web pueda mostrarla. */
+    public static PrendaResponse desde(Prenda p, String imagenUrl) {
         return new PrendaResponse(
                 p.getId(),
                 p.getNombre(),
@@ -31,6 +37,7 @@ public record PrendaResponse(
                 p.getDescripcion(),
                 p.getEstado(),
                 p.getCreadoEn(),
-                p.getActualizadoEn());
+                p.getActualizadoEn(),
+                imagenUrl);
     }
 }

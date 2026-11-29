@@ -1,93 +1,74 @@
-"""Acceso a datos del catálogo e inventario."""
+"""Acceso a datos del catálogo e inventario.
 
-from django.db.models import F, Q
-from django.shortcuts import get_object_or_404
+Django ya no guarda catálogo: todas las prendas y materiales se leen de la API
+de Spring Boot, que es la única fuente de verdad (PostgreSQL en Supabase).
+"""
 
-from .models import Categoria, Material, Producto
+from catalogo import api_cliente
+from cuentas.models import Favorito
 
 
 class CatalogoRepository:
-    """Centraliza las consultas ORM del módulo de catálogo."""
+    """Consultas del catálogo resueltas contra la API REST."""
+
+    def listar(self, filtros, pagina, por_pagina):
+        """Devuelve la página que ya trae la API (no hace falta Paginator local)."""
+        # El filtro "categoría" de la web equivale al tipo real de la prenda.
+        tipo = filtros.get('tipo') or filtros.get('categoria') or None
+        return api_cliente.listar_prendas(
+            pagina=pagina or 1,
+            tamano=por_pagina,
+            q=filtros.get('q') or None,
+            tipo=tipo,
+            estilo=filtros.get('estilo') or None,
+        )
 
     def productos(self):
-        return Producto.objects.all()
-
-    def productos_filtrados(self, filtros):
-        productos = self.productos()
-        if filtros.get('q'):
-            productos = productos.filter(
-                Q(nombre__icontains=filtros['q']) | Q(descripcion__icontains=filtros['q'])
-            )
-        if filtros.get('categoria'):
-            productos = productos.filter(categoria__slug=filtros['categoria'])
-        if filtros.get('tipo'):
-            productos = productos.filter(tipo=filtros['tipo'])
-        if filtros.get('temporada'):
-            productos = productos.filter(temporada=filtros['temporada'])
-        if filtros.get('estilo'):
-            productos = productos.filter(estilo__iexact=filtros['estilo'])
-        return productos
+        return api_cliente.listar_todas_prendas()
 
     def producto_por_slug(self, slug):
-        return get_object_or_404(Producto, slug=slug)
+        return api_cliente.obtener_por_slug(slug)
 
     def categorias(self):
-        return Categoria.objects.all()
+        return api_cliente.categorias_catalogo()
 
     def categoria_por_slug(self, slug):
-        return get_object_or_404(Categoria, slug=slug)
+        return next((c for c in self.categorias() if c.slug == slug), None)
 
     def estilos(self):
-        return list(
-            Producto.objects.exclude(estilo='').values_list('estilo', flat=True)
-            .distinct().order_by('estilo')
-        )
+        return api_cliente.opciones_catalogo()[1]
 
     def tipos(self):
-        return Producto.Tipo.values
+        return api_cliente.opciones_catalogo()[0]
 
     def relacionados(self, producto, limite=4):
-        return Producto.objects.filter(categoria=producto.categoria).exclude(
-            pk=producto.pk
-        )[:limite]
+        return [p for p in self.productos()
+                if p.slug != producto.slug and p.tipo == producto.tipo][:limite]
 
     def es_favorito(self, usuario, producto):
-        return usuario.favoritos.filter(producto=producto).exists()
+        if not usuario or not getattr(usuario, 'is_authenticated', False):
+            return False
+        return Favorito.objects.filter(usuario=usuario, producto_slug=producto.slug).exists()
 
     def materiales(self, filtros):
-        materiales = Material.objects.all()
-        q = filtros.get('q', '')
-        if q:
-            materiales = materiales.filter(
-                Q(nombre__icontains=q) | Q(categoria__icontains=q)
-                | Q(color__icontains=q) | Q(tipo_tela__icontains=q)
-            )
-        estado = filtros.get('estado', '')
-        if estado == 'agotado':
-            materiales = materiales.filter(cantidad__lte=0)
-        elif estado == 'bajo':
-            materiales = materiales.filter(cantidad__gt=0, cantidad__lte=F('stock_minimo'))
-        elif estado == 'disponible':
-            materiales = materiales.filter(cantidad__gt=0)
-        return materiales
-
-    def categorias_materiales(self):
-        return list(
-            Material.objects.values_list('categoria', flat=True).distinct()
-            .order_by('categoria')
+        return api_cliente.listar_materiales(
+            q=filtros.get('q') or None,
+            estado=filtros.get('estado') or None,
         )
 
+    def categorias_materiales(self):
+        return sorted({m.categoria for m in api_cliente.listar_materiales()})
+
     def totales_inventario(self):
+        materiales = api_cliente.listar_materiales()
         return {
-            'disponible': Material.objects.filter(cantidad__gt=0).count(),
-            'bajo': Material.objects.filter(
-                cantidad__gt=0, cantidad__lte=F('stock_minimo')
-            ).count(),
-            'agotado': Material.objects.filter(cantidad__lte=0).count(),
+            'disponible': sum(1 for m in materiales if m.disponible),
+            'bajo': sum(1 for m in materiales if m.stock_bajo and not m.agotado),
+            'agotado': sum(1 for m in materiales if m.agotado),
         }
 
     def materiales_disponibles(self):
-        return Material.objects.filter(cantidad__gt=0)
+        return [m for m in api_cliente.listar_materiales() if m.disponible]
 
     def existen_materiales_agotados(self):
-        return Material.objects.filter(cantidad__lte=0).exists()
+        return any(m.agotado for m in api_cliente.listar_materiales())

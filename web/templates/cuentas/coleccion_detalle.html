@@ -24,7 +24,7 @@
               <select name="producto_id" required aria-label="Producto a añadir">
                 <option value="">Añadir producto…</option>
                 {% for producto in productos_todos %}
-                  <option value="{{ producto.pk }}">{{ producto.nombre }}</option>
+                  <option value="{{ producto.slug }}">{{ producto.nombre }}</option>
                 {% endfor %}
               </select>
               <button class="btn btn-suave btn-compacto" type="submit">Añadir</button>
@@ -53,14 +53,14 @@
                   <span class="carta-categoria">{{ producto.categoria.nombre }}</span>
                   <h3 class="carta-nombre">{{ producto.nombre }}</h3>
                   <div class="carta-pie">
-                    <span class="carta-precio">$ {{ producto.precio|floatformat:2 }}</span>
+                    <span class="carta-precio">{{ producto.get_tipo_display }}</span>
                   </div>
                 </div>
               </a>
               {% if es_propia %}
                 <form method="post" action="{% url 'cuentas:coleccion_quitar_producto' slug=coleccion.slug %}" style="padding:0 1.15rem 1.1rem">
                   {% csrf_token %}
-                  <input type="hidden" name="producto_id" value="{{ producto.pk }}">
+                  <input type="hidden" name="producto_id" value="{{ producto.slug }}">
                   <button class="btn btn-ghost btn-bloque btn-compacto" type="submit">Quitar de la colección</button>
                 </form>
               {% endif %}

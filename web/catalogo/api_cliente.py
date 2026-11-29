@@ -12,6 +12,7 @@ plantillas (``producto.categoria``, ``producto.get_absolute_url``,
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 
@@ -44,6 +45,8 @@ class Prenda:
     tela: str
     descripcion: str
     estado: str
+    imagen_url: str = ''
+    creado_en: str = ''
 
     # Estados del ciclo de vida que devuelve el backend.
     ESTADOS = {
@@ -79,24 +82,48 @@ class Prenda:
         return self.tela
 
     @property
-    def precio(self) -> None:
-        return None
+    def precio(self) -> str:
+        # La API no publica precios de venta: se deja vacío, no se inventa.
+        return ''
 
     @property
-    def unidades(self) -> None:
-        return None
+    def unidades(self) -> str:
+        return ''
 
     @property
-    def imagen(self) -> None:
-        return None
+    def imagen(self):
+        """La imagen la sirve el backend; las plantillas solo necesitan .url."""
+        if not self.imagen_url:
+            return None
+        base = str(getattr(settings, 'AI_BACKEND_URL', '')).rstrip('/')
+        return SimpleNamespace(url=base + self.imagen_url)
 
     @property
-    def estado_visual(self) -> None:
-        """Insignia del catálogo (tendencia/nuevo/agotado).
+    def es_nuevo(self) -> bool:
+        """Derivado de la fecha real de creación, no de un flag local."""
+        if not self.creado_en:
+            return False
+        try:
+            creado = datetime.fromisoformat(self.creado_en.replace('Z', '+00:00'))
+        except ValueError:
+            return False
+        if creado.tzinfo is None:
+            creado = creado.replace(tzinfo=timezone.utc)
+        return creado > datetime.now(timezone.utc) - timedelta(days=30)
 
-        La API todavía no expone stock ni destacados, así que no se inventa
-        una etiqueta.
-        """
+    @property
+    def es_tendencia(self) -> bool:
+        return False
+
+    @property
+    def disponible(self) -> bool:
+        return True
+
+    @property
+    def estado_visual(self):
+        """Insignia derivada de datos reales de la API."""
+        if self.es_nuevo:
+            return 'nuevo'
         return None
 
     @property
@@ -121,6 +148,8 @@ class Prenda:
             tela=datos.get('tela') or '',
             descripcion=datos.get('descripcion') or '',
             estado=datos.get('estado') or '',
+            imagen_url=datos.get('imagenUrl') or '',
+            creado_en=datos.get('creadoEn') or '',
         )
 
 
@@ -169,6 +198,10 @@ class Material:
         return self.UNIDADES.get((self.unidad or '').upper(), self.unidad or '')
 
     @property
+    def estado_css(self) -> str:
+        return (self.estado or 'disponible').lower()
+
+    @property
     def agotado(self) -> bool:
         return (self.estado or '').upper() == 'AGOTADO'
 
@@ -200,7 +233,15 @@ class Material:
 
 @dataclass(frozen=True)
 class Tendencia:
-    """Una tendencia de la API, con los campos que necesita el modelo local."""
+    """Tendencia de la API con la interfaz que consumen las plantillas."""
+
+    TIPOS = (
+        ('COLOR', 'Color'),
+        ('TELA', 'Tela'),
+        ('ESTILO', 'Estilo'),
+        ('PRENDA', 'Prenda'),
+        ('TEMPORADA', 'Temporada'),
+    )
 
     id: int
     titulo: str
@@ -216,6 +257,51 @@ class Tendencia:
     @property
     def nombre(self) -> str:
         return self.titulo
+
+    @property
+    def descripcion(self) -> str:
+        return self.estilo or self.tela or self.fuente or self.region or ''
+
+    @property
+    def tipo(self) -> str:
+        """Se deriva del campo real que describe la tendencia."""
+        if self.colores:
+            return 'COLOR'
+        if self.tela:
+            return 'TELA'
+        if self.estilo:
+            return 'ESTILO'
+        return 'PRENDA'
+
+    def get_tipo_display(self) -> str:
+        return dict(self.TIPOS).get(self.tipo, self.tipo)
+
+    @property
+    def color(self) -> str:
+        return self.colores.split(',')[0].strip() if self.colores else ''
+
+    @property
+    def temporada(self) -> str:
+        return ''
+
+    @property
+    def popularidad(self):
+        # La API no publica popularidad: las plantillas la ocultan.
+        return None
+
+    @property
+    def activa(self) -> bool:
+        return True
+
+    @property
+    def imagen(self):
+        if not self.imagen_url:
+            return None
+        base = str(getattr(settings, 'AI_BACKEND_URL', '')).rstrip('/')
+        url = self.imagen_url
+        if not url.startswith(('http://', 'https://')):
+            url = base + url
+        return SimpleNamespace(url=url)
 
     @classmethod
     def desde_api(cls, datos: dict[str, Any]) -> 'Tendencia':
@@ -366,6 +452,25 @@ def opciones_catalogo() -> tuple[list[str], list[str]]:
 def total_prendas() -> int:
     """Total de prendas, para los informes."""
     return listar_prendas(tamano=1).paginator.count
+
+
+def listar_todas_prendas() -> list[Prenda]:
+    """Todas las prendas, recorriendo todas las páginas de la API."""
+    prendas = []
+    pagina = 1
+    while True:
+        resultado = listar_prendas(pagina=pagina, tamano=100)
+        prendas.extend(resultado.object_list)
+        if resultado.ultima or not resultado.object_list:
+            break
+        pagina += 1
+    return prendas
+
+
+def categorias_catalogo() -> list[SimpleNamespace]:
+    """Categorías derivadas del tipo real de las prendas de la API."""
+    tipos, _ = opciones_catalogo()
+    return [SimpleNamespace(nombre=tipo.capitalize(), slug=slugify(tipo)) for tipo in tipos]
 
 
 def listar_materiales(q: str | None = None, estado: str | None = None) -> list[Material]:

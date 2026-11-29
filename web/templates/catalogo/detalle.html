@@ -48,7 +48,7 @@
             {% if favoritos_disponibles %}
               <div class="hero-acciones" style="margin-top:1.5rem">
                 {% if user.is_authenticated %}
-                  <form method="post" action="{% url 'cuentas:favorito_alternar' producto_id=producto.pk %}">
+                  <form method="post" action="{% url 'cuentas:favorito_alternar' producto_id=producto.slug %}">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.path }}">
                     <button class="btn btn-ghost" type="submit">

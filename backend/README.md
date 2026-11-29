@@ -95,11 +95,7 @@ El backend cumple los dos roles que pide el README:
 
 ### Contexto
 
-Se exploró la rama `origin/web`. El hallazgo central es contundente:
-
-**Django no consume ninguna API hoy.** No hay `serializers.py`, ni `rest_framework`, ni una sola llamada HTTP (`requests`/`httpx` ausentes). Todo se lee de **SQLite por ORM**.
-
-El gap es del **100 %** para todos los endpoints listados en el informe.
+Django ya no lee catálogo desde SQLite: `catalogo/api_cliente.py` es el único cliente HTTP de la web y consume esta API para prendas, materiales y tendencias. Las migraciones `0002_*` de Django eliminaron las tablas locales de catálogo; solo quedan usuarios, sesiones, colecciones/favoritos (guardados como slugs) y el historial del diseñador.
 
 ### ¿Qué significa "Opción A"?
 
@@ -113,29 +109,22 @@ La decisión tomada es que **Django consuma esta API al 100 %** para todo dato d
 | **Filtros** | `q` (búsqueda libre), `estado` (agotado/bajo/disponible en materiales; estado en prendas), `tipo`, `estilo`. Con `Specification`, no métodos derivados. |
 | **Estado del material** | Nuevo enum `EstadoMaterial` (AGOTADO, BAJO, DISPONIBLE). El cálculo vive en la API, no en Python. |
 | **Slug** | Campo `slug` en `Prenda`, índice único. Generado con `Slug.de` (replica `django.utils.text.slugify`). Endpoint `GET /prendas/slug/{slug}`. |
-| **Migración V5** | Añade `slug` a la tabla `prenda`, con datos de respaldo y índice único. |
+| **Migración V5** | Añade `slug` a la tabla `prenda`, con datos de respaldo e índice único. |
+| **Imagen del catálogo** | `PrendaResponse.imagenUrl` y `PrendaServicio` exponen la ruta real para que la web no pierda las fotos al dejar de leer SQLite. |
 
-### ¿Qué falta todavía para que la web pueda consumirla?
-
-Esta lista depende de la rama `web`, pero aquí están las brechas que ya se empezaron a cubrir en el backend:
+### Estado de la integración con la web
 
 | Necesidad en Django | Estado actual |
 |---|---|
-| Listados paginados (`q`, `pagina`, `tamano`) | API ya devuelve `PaginaResponse`. |
-| Filtros de materiales (`q`, `estado`) | API ya los tiene. |
-| Filtros de prendas (`q`, `tipo`, `estilo`) | API ya los tiene. |
-| Detalle por slug (`/catalogo/<slug>/`) | `GET /prendas/slug/{slug}` ya existe. |
+| Listados paginados (`q`, `pagina`, `tamano`) | Consumidos por `CatalogoRepository`. |
+| Filtros de materiales (`q`, `estado`) | Consumidos por el inventario. |
+| Filtros de prendas (`q`, `tipo`, `estilo`) | Consumidos por el catálogo. |
+| Detalle por slug (`/catalogo/<slug>/`) | `GET /prendas/slug/{slug}` en uso. |
 | Estado calculado del material | `EstadoMaterial` en el DTO. |
-| Agregados (`Sum(stock)`) para informes/panel | Pendiente — próxima mejora. |
+| Imagen de la prenda | `imagenUrl` en `PrendaResponse`, servida por `/imagenes/...`. |
+| Agregados (`Sum(stock)`) para informes/panel | La web calcula los totales a partir de los DTO; agregados en la API queda para después. |
 
-### Migración necesaria en Django
-
-- Añadir campo `slug` a `Producto` (o al modelo que corresponda).
-- Ajustar `get_absolute_url` para que use slug.
-- Añadir cliente HTTP (`requests`/`httpx`) que consuma los endpoints de esta API.
-- Migrar vistas que hoy leen `Material.objects.all()` etc. a consumir la API.
-
-**Decisión tomada:** se documenta aquí para que el equipo se ponga de acuerdo. Si en el futuro se decide la opción B o C, el backend ya tiene la base y no hay que desaprender nada.
+**Decisión aplicada:** la web consume la API al 100 % para datos de negocio. Django conserva únicamente su estado local; favoritos y colecciones guardan slugs y la prenda se resuelve contra la API al mostrarse.
 
 ---
 
@@ -170,7 +159,7 @@ Para configurar el backend, copiar `application-supabase.properties.example` com
 
 ### Estado actual (verificado)
 
-Conexión real confirmada por el *session pooler* IPv4 de `sa-east-1`. Flyway aplicó V1…V5 con `baseline-version=0`; el dump real cargó 20 prendas, 15 propuestas, 3 materiales y 2 tendencias (incluida la prenda 155). `/actuator/health` responde `UP` y `/api/v1/prendas` devuelve `total=20`. Django sincroniza su *read model* con `python manage.py sincronizar_catalogo` y la suite pasa con 85 tests.
+Conexión real confirmada por el *session pooler* IPv4 de `sa-east-1`. Flyway aplicó V1…V5 con `baseline-version=0`; el dump real cargó 20 prendas, 15 propuestas, 3 materiales y 2 tendencias (incluida la prenda 155). `/actuator/health` responde `UP` y `/api/v1/prendas` devuelve `total=20`, con `imagenUrl` en el detalle de la prenda 155. Django ya no tiene tablas de catálogo y lee todo desde la API; la suite pasa con 88 tests.
 
 En Windows, `docs/scripts/conectar-supabase.ps1 -Probar` verifica la conexión leyendo la contraseña desde `%TEMP%\opencode\supabase.pwd` sin mostrarla.
 

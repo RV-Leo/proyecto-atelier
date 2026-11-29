@@ -2,6 +2,8 @@
 
 from django.shortcuts import redirect, render
 
+from catalogo.api_cliente import ApiNoDisponible
+
 from .permisos import administrador_requerido, es_administrador
 from .services import CoreService
 
@@ -22,10 +24,18 @@ def inicio(request):
     if request.user.is_authenticated:
         return redirect('cuentas:panel')
 
-    return render(request, 'core/inicio.html', servicio_core.portada())
+    try:
+        contexto = servicio_core.portada()
+    except ApiNoDisponible as exc:
+        contexto = {'error_api': str(exc)}
+    return render(request, 'core/inicio.html', contexto)
 
 
 @administrador_requerido
 def informes(request):
-    """Estadísticas reales del proyecto a partir de la base de datos."""
-    return render(request, 'core/informes.html', servicio_core.informes())
+    """Estadísticas reales del proyecto a partir de la API y datos locales."""
+    try:
+        contexto = servicio_core.informes()
+    except ApiNoDisponible as exc:
+        contexto = {'error_api': str(exc)}
+    return render(request, 'core/informes.html', contexto)

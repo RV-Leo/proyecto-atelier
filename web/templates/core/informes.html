@@ -85,20 +85,20 @@
         </div>
         <p style="margin-top:1rem;font-size:.9rem;color:var(--gris-texto)">
           Stock total de materiales: <strong style="color:var(--marino)">{{ stock_materiales|floatformat:0 }}</strong> unidades ·
-          prendas analizadas: <strong style="color:var(--marino)">{{ analizadas }}</strong>
+          tendencias registradas: <strong style="color:var(--marino)">{{ total_tendencias }}</strong>
         </p>
       </div>
 
       <div class="carta carta-texto">
-        <h2 style="font-size:1.2rem">Tendencias con mayor popularidad</h2>
-        <p style="color:var(--gris-texto);font-size:.9rem">Indicador curado por el equipo de ATELIER.</p>
+        <h2 style="font-size:1.2rem">Tendencias registradas</h2>
+        <p style="color:var(--gris-texto);font-size:.9rem">Datos publicados por el backend de ATELIER.</p>
         {% if tendencias_top %}
           <div class="grafico-barras">
             {% for tendencia in tendencias_top %}
               <div class="grafico-fila">
                 <span>{{ tendencia.nombre }}</span>
-                <div class="barra"><span style="width: {{ tendencia.popularidad }}%"></span></div>
-                <span>{{ tendencia.popularidad }}%</span>
+                <span>{{ tendencia.get_tipo_display }}</span>
+                <span>{{ tendencia.region|default:'—' }}</span>
               </div>
             {% endfor %}
           </div>

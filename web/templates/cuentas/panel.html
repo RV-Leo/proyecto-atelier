@@ -147,7 +147,7 @@
               {% for favorito in favoritos %}
                 <li>
                   <a style="font-weight:600;color:var(--marino)" href="{{ favorito.producto.get_absolute_url }}">{{ favorito.producto.nombre }}</a>
-                  <span style="color:var(--gris-texto);font-size:.85rem">$ {{ favorito.producto.precio|floatformat:2 }}</span>
+                  <span style="color:var(--gris-texto);font-size:.85rem">{{ favorito.producto.get_tipo_display }}</span>
                 </li>
               {% endfor %}
             </ul>
@@ -182,7 +182,7 @@
               <a class="chip revelar visible" href="{% url 'tendencias:lista' %}">
                 {% if tendencia.color %}<span class="burbuja" style="background:{{ tendencia.color }}"></span>{% endif %}
                 {{ tendencia.nombre }}
-                <span class="chip-popularidad">{{ tendencia.popularidad }}%</span>
+                <span class="chip-popularidad">{{ tendencia.get_tipo_display }}</span>
               </a>
             {% endfor %}
           </div>

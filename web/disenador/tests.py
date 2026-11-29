@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
-from catalogo.models import Material
+from catalogo.fakes_api import api_simulada, prenda
 
 from .ia_gateway import PuenteIAError, RespuestaChat
 from .models import Conversacion, Mensaje, PropuestaDiseno
@@ -23,7 +23,9 @@ MEDIA_CHAT = tempfile.mkdtemp()
 @override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, AI_PROVEEDOR='demo')
 class ServicioTests(TestCase):
     def setUp(self):
-        Material.objects.create(nombre='Lino', color='beige', categoria='Telas', cantidad=40)
+        self.enterContext(api_simulada(
+            prendas=[prenda(nombre='Vestido de lino', tela='lino', colores='beige')]
+        ))
 
     @classmethod
     def tearDownClass(cls):
@@ -53,7 +55,9 @@ class ServicioTests(TestCase):
 @override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, AI_PROVEEDOR='demo')
 class AsistenteVistasTests(TestCase):
     def setUp(self):
-        Material.objects.create(nombre='Lino', color='beige', categoria='Telas', cantidad=40)
+        self.enterContext(api_simulada(
+            prendas=[prenda(nombre='Vestido de lino', tela='lino', colores='beige')]
+        ))
         self.datos = {
             'descripcion': 'Vestido de lino para verano',
             'tipo_prenda': 'vestido',
@@ -150,6 +154,9 @@ class ChatConHerramientasTests(TestCase):
 
     def setUp(self):
         self.usuario = Usuario.objects.create_user('chat-ia', password='clave-segura-123')
+        self.enterContext(api_simulada(
+            prendas=[prenda(nombre='Vestido de lino', tela='lino', colores='beige')]
+        ))
         self.request = RequestFactory().get('/disenador/')
         self.request.user = self.usuario
 

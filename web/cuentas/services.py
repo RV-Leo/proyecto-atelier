@@ -45,9 +45,9 @@ class CuentasService:
             'total_propuestas': self.repository.propuestas_usuario(usuario).count(),
         }
 
-    def alternar_favorito(self, usuario, producto_id):
-        producto = self.repository.producto_por_id(producto_id)
-        favorito, creado = self.repository.favorito(usuario, producto)
+    def alternar_favorito(self, usuario, slug):
+        producto = self.repository.producto_por_slug(slug)
+        favorito, creado = self.repository.favorito(usuario, producto.slug)
         if not creado:
             self.repository.eliminar_favorito(favorito)
         return producto, creado
@@ -63,21 +63,18 @@ class CuentasService:
         return {
             'coleccion': coleccion,
             'es_propia': propia,
-            'productos_todos': (
-                self.repository.productos() if propia
-                else self.repository.productos().none()
-            ),
+            'productos_todos': self.repository.productos() if propia else [],
         }
 
-    def agregar_producto(self, usuario, slug, producto_id):
+    def agregar_producto(self, usuario, slug, producto_slug):
         coleccion = self.repository.coleccion_propia(usuario, slug)
-        producto = self.repository.producto_por_id(producto_id)
+        producto = self.repository.producto_por_slug(producto_slug)
         self.repository.agregar_producto_a_coleccion(coleccion, producto)
         return coleccion, producto
 
-    def quitar_producto(self, usuario, slug, producto_id):
+    def quitar_producto(self, usuario, slug, producto_slug):
         coleccion = self.repository.coleccion_propia(usuario, slug)
-        producto = self.repository.producto_por_id(producto_id)
+        producto = self.repository.producto_por_slug(producto_slug)
         self.repository.quitar_producto_de_coleccion(coleccion, producto)
         return coleccion, producto
 

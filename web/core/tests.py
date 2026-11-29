@@ -1,47 +1,26 @@
-"""Pruebas de core: portada, informes y sincronización del catálogo."""
+"""Pruebas de core: portada, informes y panel sobre la API, sin catálogo local."""
 
 from io import StringIO
-from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.core.management.base import CommandError
+from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
 
-from catalogo.api_cliente import (
-    ApiNoDisponible,
-    Material as MaterialApi,
-    Pagina,
-    Paginador,
-    Prenda as PrendaApi,
-    Tendencia as TendenciaApi,
-)
-from catalogo.models import Categoria, Material, Producto
+from catalogo.fakes_api import api_caida, api_simulada, material, prenda, tendencia
 from core.management.commands.cargar_demo import Command as CargarDemo
-from tendencias.models import Tendencia
-
-
-def _pagina_api(items):
-    return Pagina(
-        object_list=items,
-        number=1,
-        tamano=max(len(items), 1),
-        paginator=Paginador(count=len(items), num_pages=1),
-        primera=True,
-        ultima=True,
-    )
 
 
 class InicioTests(TestCase):
-    """La portada lee el read model local, que llena sincronizar_catalogo."""
+    """La portada, los informes y el panel combinan la API con datos locales."""
 
     def setUp(self):
-        categoria = Categoria.objects.create(nombre='Vestidos')
-        Producto.objects.create(
-            nombre='Vestido Largo', descripcion='fluido', categoria=categoria,
-            precio='10.00', es_nuevo=True,
-        )
+        self.enterContext(api_simulada(
+            prendas=[prenda(id=155, nombre='Vestido boho de lino', slug='vestido-boho-de-lino')],
+            materiales=[material(id=5, nombre='Lino natural', estado='DISPONIBLE')],
+            tendencias=[tendencia(id=1, titulo='Boho contemporáneo')],
+        ))
 
     def test_inicio_publico_responde(self):
         respuesta = self.client.get(reverse('core:inicio'))
@@ -56,9 +35,16 @@ class InicioTests(TestCase):
         self.assertContains(respuesta, reverse('cuentas:acceder'))
         self.assertContains(respuesta, reverse('cuentas:registro'))
 
-    def test_inicio_muestra_prendas_del_read_model(self):
+    def test_inicio_muestra_prendas_de_la_api(self):
         respuesta = self.client.get(reverse('core:inicio'))
-        self.assertContains(respuesta, 'Vestido Largo')
+        self.assertContains(respuesta, 'Vestido boho de lino')
+
+    def test_api_caida_muestra_aviso_en_la_portada(self):
+        with api_caida('Backend sin conexión'):
+            respuesta = self.client.get(reverse('core:inicio'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'El catálogo no está disponible')
+        self.assertContains(respuesta, 'Backend sin conexión')
 
     def test_informes_requieren_autenticacion(self):
         respuesta = self.client.get(reverse('informes:informes'))
@@ -66,144 +52,61 @@ class InicioTests(TestCase):
         self.assertIn(reverse('cuentas:acceder'), respuesta.url)
 
     def test_informes_solo_para_administradores(self):
-        Usuario = get_user_model()
-        Usuario.objects.create_user('clienta', password='clave-segura-123')
+        get_user_model().objects.create_user('clienta', password='clave-segura-123')
         self.client.login(username='clienta', password='clave-segura-123')
         self.assertEqual(self.client.get(reverse('informes:informes')).status_code, 403)
 
     def test_informes_para_administrador(self):
-        Usuario = get_user_model()
-        Usuario.objects.create_user(
+        get_user_model().objects.create_user(
             'admin_web', password='clave-segura-123', is_staff=True
         )
         self.client.login(username='admin_web', password='clave-segura-123')
         respuesta = self.client.get(reverse('informes:informes'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, 'Informes')
+        self.assertEqual(respuesta.context['total_productos'], 1)
+        self.assertEqual(respuesta.context['total_materiales'], 1)
+        self.assertEqual(respuesta.context['total_tendencias'], 1)
 
-
-class SincronizarCatalogoTests(TestCase):
-    """El comando copia la API al SQLite sin tocar los campos visuales."""
-
-    def setUp(self):
-        self.prenda = PrendaApi(
-            id=155, nombre='Vestido boho de lino', slug='vestido-boho-de-lino',
-            tipo='vestido', estilo='boho', colores='crudo', tela='lino',
-            descripcion='De lino natural', estado='GENERADA',
+    def test_panel_administrativo_usa_la_api(self):
+        get_user_model().objects.create_user(
+            'admin_web', password='clave-segura-123', is_staff=True
         )
-        self.material = MaterialApi(
-            id=5, nombre='Lino natural', tipo='Telas', color='crudo',
-            unidad='METRO', stock=30, stock_minimo=5, estado='DISPONIBLE',
-            proveedor='Proveedor Andino', precio_unitario=12.5,
-        )
-        self.tendencia = TendenciaApi(
-            id=1, titulo='Boho contemporáneo', colores='terracota',
-            estilo='boho', tela='lino',
-        )
+        self.client.login(username='admin_web', password='clave-segura-123')
+        respuesta = self.client.get(reverse('panel:inicio'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Panel administrativo')
+        self.assertEqual(respuesta.context['productos'], 1)
 
-    def _sincronizar(self, prendas=None, materiales=None, tendencias=None):
-        salida = StringIO()
-        with (
-            patch(
-                'core.management.commands.sincronizar_catalogo.api_cliente.listar_prendas',
-                return_value=_pagina_api(
-                    [self.prenda] if prendas is None else prendas
-                ),
-            ),
-            patch(
-                'core.management.commands.sincronizar_catalogo.api_cliente.listar_materiales',
-                return_value=[self.material] if materiales is None else materiales,
-            ),
-            patch(
-                'core.management.commands.sincronizar_catalogo.api_cliente.listar_tendencias',
-                return_value=[self.tendencia] if tendencias is None else tendencias,
-            ),
-        ):
-            call_command('sincronizar_catalogo', stdout=salida)
-        return salida.getvalue()
-
-    def test_crea_el_read_model_desde_la_api(self):
-        self._sincronizar()
-
-        producto = Producto.objects.get(slug='vestido-boho-de-lino')
-        self.assertEqual(producto.nombre, 'Vestido boho de lino')
-        self.assertEqual(producto.composicion, 'lino')
-        self.assertEqual(producto.categoria.nombre, 'Vestido')
-        self.assertTrue(producto.es_nuevo)
-        self.assertEqual(producto.precio, 0)
-
-        material = Material.objects.get(nombre='Lino natural')
-        self.assertEqual(material.cantidad, 30)
-        self.assertEqual(material.unidad_medida, 'm')
-        self.assertEqual(material.ubicacion, 'Proveedor Andino')
-
-        tendencia = Tendencia.objects.get(nombre='Boho contemporáneo')
-        self.assertEqual(tendencia.descripcion, 'boho / lino / terracota')
-
-    def test_es_idempotente(self):
-        self._sincronizar()
-        salida = self._sincronizar()
-
-        self.assertIn('0 prendas nuevas', salida)
-        self.assertEqual(Producto.objects.count(), 1)
-        self.assertEqual(Material.objects.count(), 1)
-        self.assertEqual(Tendencia.objects.count(), 1)
-
-    def test_actualiza_datos_de_negocio_y_conserva_los_locales(self):
-        self._sincronizar()
-        producto = Producto.objects.get(slug='vestido-boho-de-lino')
-        producto.precio = '99.00'
-        producto.unidades = 7
-        producto.imagen = 'productos/foto.jpg'
-        producto.save(update_fields=['precio', 'unidades', 'imagen'])
-
-        cambiada = PrendaApi(
-            id=self.prenda.id, nombre='Vestido boho revisado', slug=self.prenda.slug,
-            tipo='vestido', estilo='boho', colores='crudo', tela='lino',
-            descripcion='Lino lavado', estado='GENERADA',
-        )
-        self._sincronizar(prendas=[cambiada])
-
-        producto.refresh_from_db()
-        self.assertEqual(producto.nombre, 'Vestido boho revisado')
-        self.assertEqual(producto.descripcion, 'Lino lavado')
-        self.assertEqual(producto.precio, 99)
-        self.assertEqual(producto.unidades, 7)
-        self.assertEqual(producto.imagen.name, 'productos/foto.jpg')
-
-    def test_api_caida_no_modifica_nada(self):
-        with (
-            patch(
-                'core.management.commands.sincronizar_catalogo.api_cliente.listar_prendas',
-                side_effect=ApiNoDisponible('API caída'),
-            ),
-            patch(
-                'core.management.commands.sincronizar_catalogo.api_cliente.listar_materiales',
-                return_value=[],
-            ),
-            patch(
-                'core.management.commands.sincronizar_catalogo.api_cliente.listar_tendencias',
-                return_value=[],
-            ),
-        ):
-            with self.assertRaises(CommandError):
-                call_command('sincronizar_catalogo', stdout=StringIO())
-
-        self.assertFalse(Producto.objects.exists())
-        self.assertFalse(Material.objects.exists())
-        self.assertFalse(Tendencia.objects.exists())
+    def test_no_hay_tablas_de_catalogo_en_django(self):
+        tablas = set(connection.introspection.table_names())
+        self.assertNotIn('catalogo_producto', tablas)
+        self.assertNotIn('catalogo_material', tablas)
+        self.assertNotIn('catalogo_categoria', tablas)
+        self.assertNotIn('tendencias_tendencia', tablas)
 
 
 class CargarDemoTests(TestCase):
-    def test_carga_y_es_idempotente(self):
-        cargar = CargarDemo()
-        cargar.handle()
-        cargar.handle()  # no debe duplicar
+    """El comando de demostración ya no copia el catálogo a SQLite."""
 
-        self.assertEqual(Categoria.objects.filter(nombre='Vestidos').count(), 1)
-        self.assertTrue(Producto.objects.exists())
-        self.assertTrue(Tendencia.objects.exists())
-        self.assertEqual(Producto.objects.filter(nombre='Vestido largo fluido').count(), 1)
+    def test_carga_y_es_idempotente(self):
+        with api_simulada(
+            prendas=[prenda(id=1, nombre='Vestido largo fluido', slug='vestido-largo-fluido')]
+        ):
+            cargar = CargarDemo()
+            cargar.handle()
+            cargar.handle()  # no debe duplicar
+
+        self.assertTrue(get_user_model().objects.filter(username='atelier_demo').exists())
+        self.assertTrue(get_user_model().objects.get(username='admin').is_superuser)
+        from cuentas.models import Coleccion
+        self.assertEqual(Coleccion.objects.filter(es_recomendada=True).count(), 4)
+        self.assertEqual(
+            Coleccion.objects.get(nombre='Verano en lino').productos_slugs,
+            ['vestido-largo-fluido'],
+        )
+        tablas = set(connection.introspection.table_names())
+        self.assertNotIn('catalogo_producto', tablas)
 
 
 class CrearAdminTests(TestCase):

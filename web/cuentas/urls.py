@@ -13,7 +13,7 @@ urlpatterns = [
     path('registro/', views.registro, name='registro'),
     path('panel/', views.panel, name='panel'),
     path('perfil/', views.perfil, name='perfil'),
-    path('favorito/<int:producto_id>/alternar/', views.favorito_alternar, name='favorito_alternar'),
+    path('favorito/<str:producto_id>/alternar/', views.favorito_alternar, name='favorito_alternar'),
     path('colecciones/nueva/', views.coleccion_nueva, name='coleccion_nueva'),
     path('colecciones/<slug:slug>/', views.coleccion_detalle, name='coleccion_detalle'),
     path(

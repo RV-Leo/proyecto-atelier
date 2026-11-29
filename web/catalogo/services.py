@@ -1,6 +1,6 @@
-"""Casos de uso del catálogo e inventario."""
+"""Casos de uso del catálogo e inventario (siempre sobre la API)."""
 
-from django.core.paginator import Paginator
+from django.http import Http404
 
 from .repositories import CatalogoRepository
 
@@ -12,29 +12,23 @@ class CatalogoService:
         self.repository = repository or CatalogoRepository()
 
     def lista(self, filtros, numero_pagina, por_pagina=12):
-        productos = self.repository.productos_filtrados(filtros)
-        categoria = filtros.get('categoria', '')
-
-        categoria_activa = None
-        if categoria:
-            categoria_activa = self.repository.categoria_por_slug(categoria)
-        pagina = Paginator(productos, por_pagina).get_page(numero_pagina)
+        pagina = self.repository.listar(filtros, numero_pagina, por_pagina)
         inicio = (pagina.number - 1) * por_pagina + 1
         fin = min(pagina.number * por_pagina, pagina.paginator.count)
         resumen = (
             {'inicio': inicio, 'fin': fin, 'total': pagina.paginator.count}
             if pagina.has_other_pages() else None
         )
+        categoria = filtros.get('categoria', '')
         return {
             'pagina': pagina,
             'categorias': self.repository.categorias(),
-            'categoria_activa': categoria_activa,
+            'categoria_activa': self.repository.categoria_por_slug(categoria) if categoria else None,
             'tipos': self.repository.tipos(),
             'estilos': self.repository.estilos(),
             'filtros': {
                 'q': filtros.get('q', ''),
                 'tipo': filtros.get('tipo', ''),
-                'temporada': filtros.get('temporada', ''),
                 'estilo': filtros.get('estilo', ''),
                 'categoria': categoria,
             },
@@ -43,14 +37,13 @@ class CatalogoService:
 
     def detalle(self, slug, usuario):
         producto = self.repository.producto_por_slug(slug)
-        es_favorito = (
-            self.repository.es_favorito(usuario, producto)
-            if usuario.is_authenticated else False
-        )
+        if producto is None:
+            raise Http404('No existe la prenda %s' % slug)
         return {
             'producto': producto,
             'relacionados': self.repository.relacionados(producto),
-            'es_favorito': es_favorito,
+            'es_favorito': self.repository.es_favorito(usuario, producto),
+            'favoritos_disponibles': True,
         }
 
     def inventario(self, filtros):

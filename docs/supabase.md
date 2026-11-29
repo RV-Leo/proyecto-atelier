@@ -195,19 +195,20 @@ Descomprime `docs/export/atelier-imagenes.zip` en la raíz del repo para recuper
 
 ### 5.4 Alinear la web (Django) con Supabase
 
-Django **no se conecta a Supabase**. Sus modelos siguen en SQLite, pero pasan a ser un *read model*: una copia derivada de lo que dice la API. El backend (que sí apunta a Supabase) es la única fuente de verdad.
+Django **no se conecta a Supabase**. Desde este cambio es **API-first**: ya no guarda copias de prendas, materiales ni tendencias. Esos datos se leen en cada petición desde Spring Boot mediante `catalogo/api_cliente.py`, el único cliente HTTP de la web. El backend (que sí apunta a Supabase) es la única fuente de verdad.
 
 Con el backend levantado, desde `web/`:
 
 ```powershell
-python manage.py sincronizar_catalogo
+python manage.py check
+python manage.py test
 ```
 
-El comando hace `upsert` de `prenda → Producto`, `material → catalogo_material` y `tendencia → tendencias_tendencia` usando `catalogo/api_cliente.py`. No toca vistas ni plantillas y conserva los campos puramente visuales que viven solo en Django (imágenes, precios, unidades, flags, categoría ya asignada). Es idempotente: se puede volver a correr antes de cada demo.
+Ya no existe `sincronizar_catalogo`: las migraciones `0002_*` eliminaron `catalogo_producto`, `catalogo_material`, `catalogo_categoria` y `tendencias_tendencia`. Django conserva en SQLite solo sus tablas propias (usuarios, sesiones, perfiles, colecciones, favoritos y el historial del diseñador). Favoritos y colecciones guardan **slugs** de prendas; la prenda se resuelve por slug contra la API al mostrarla. La migración de datos conservó las 4 colecciones curadas y descartó las 22 prendas de relleno sin equivalente en Supabase.
 
-Si el backend está caído, el comando termina con `CommandError` y **no modifica nada**.
+Si el backend está caído, las vistas muestran un aviso en lugar de un error 500; no hay copia local que se quede desactualizada.
 
-> Antes existían `settings.API_BASE_URL`, `API_USER`, `API_PASSWORD` y `API_TIMEOUT`, pero no estaban definidos: el cliente HTTP fallaba con `AttributeError`. Ya están en `web/atelier/settings.py` y reutilizan las credenciales del puente de IA (`ATELIER_BACKEND_URL`, `ATELIER_BACKEND_USER`, `ATELIER_BACKEND_PASSWORD`). Para apuntar a otro host, define `ATELIER_API_BASE_URL`.
+> `settings.API_BASE_URL`, `API_USER`, `API_PASSWORD` y `API_TIMEOUT` están en `web/atelier/settings.py` y reutilizan las credenciales del puente de IA (`ATELIER_BACKEND_URL`, `ATELIER_BACKEND_USER`, `ATELIER_BACKEND_PASSWORD`). Para apuntar a otro host, define `ATELIER_API_BASE_URL`.
 
 ---
 
@@ -217,13 +218,13 @@ Si el backend está caído, el comando termina con `CommandError` y **no modific
 curl -u atelier:atelier-dev http://localhost:8080/actuator/health
 curl -u atelier:atelier-dev "http://localhost:8080/api/v1/prendas?pagina=1&tamano=5"
 cd web
-python manage.py sincronizar_catalogo
+python manage.py check
 python manage.py test
 ```
 
-Respuesta esperada: `{"status":"UP"}` y una lista con `items`, `total` y `totalPaginas`. El comando debe imprimir cuántas filas creó/actualizó (la segunda ejecución debe decir `0 nuevas`). La suite de Django debe terminar en `OK` (85 pruebas).
+Respuesta esperada: `{"status":"UP"}` y una lista con `items`, `total` y `totalPaginas`. Django debe pasar el `check` y la suite debe terminar en `OK` (88 pruebas).
 
-**Estado verificado el 2026-11-28:** `health=UP`; `/api/v1/prendas` devuelve `total=20` e incluye la prenda `155` (`vestido-boho-de-lino`); conteos en Supabase `20 | 15 | 3 | 2`; primera sincronización `20 prendas nuevas / 2 materiales nuevos / 2 tendencias nuevas` y segunda `0 nuevas / 0 actualizadas`; `Ran 85 tests ... OK`.
+**Estado verificado el 2026-11-29:** `health=UP`; `/api/v1/prendas` devuelve `total=20` e incluye la prenda `155` (`vestido-boho-de-lino`); conteos en Supabase `20 | 15 | 3 | 2`; Django ya no tiene tablas de catálogo y lee todo desde la API; `Ran 88 tests ... OK`.
 
 ---
 
@@ -240,7 +241,7 @@ Respuesta esperada: `{"status":"UP"}` y una lista con `items`, `total` y `totalP
 | El backend dice que no hay prendas | Se conectó a H2 | Revisa que no usas `application-local.properties.example` tal cual. |
 | `ModuleNotFoundError: No module named 'psycopg'` | Django intenta PostgreSQL | Por ahora Django sigue en SQLite; no cambies sus settings todavía. |
 | `AttributeError: module 'settings' has no attribute 'API_BASE_URL'` | Entorno sin el fix de settings | Actualiza `web/atelier/settings.py` (ya define las 4 variables). |
-| `CommandError: No se pudo consultar el backend` | Backend caído o credenciales distintas | Levanta Spring Boot y revisa `ATELIER_API_BASE_URL` / `ATELIER_BACKEND_USER`. |
+| Aviso «El catálogo no está disponible» en la web | Backend caído o credenciales distintas | Levanta Spring Boot y revisa `ATELIER_API_BASE_URL` / `ATELIER_BACKEND_USER`. |
 
 ---
 
@@ -248,7 +249,7 @@ Respuesta esperada: `{"status":"UP"}` y una lista con `items`, `total` y `totalP
 
 - Subir `application-local.properties`, `.env` ni ningún archivo con contraseñas o claves.
 - Editar una migración Flyway que ya corrió (crea `V6__*.sql`).
-- Conectar Django o Kotlin directo a Supabase (Django sincroniza por API; escribe solo en su SQLite).
+- Conectar Django o Kotlin directo a Supabase (Django solo consume la API REST; escribe únicamente su estado local en SQLite).
 - Publicar la contraseña maestra en el repositorio, el chat del equipo o la presentación.
 
 > La contraseña utilizada durante esta configuración se compartió en el chat. **Rótala en *Database Settings* antes de la demo definitiva** y actualiza el archivo local `supabase.pwd`; así ningún valor expuesto sigue vigente.

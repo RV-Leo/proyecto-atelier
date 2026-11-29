@@ -26,9 +26,9 @@
         <ul class="navegacion-enlaces">
           {% if es_administrador %}
             <li><a href="{% url 'panel:inicio' %}" class="{% if request.resolver_match.app_name == 'panel' and request.resolver_match.view_name != 'panel:usuarios' %}activo{% endif %}">Dashboard</a></li>
-            <li><a href="{% url 'admin:catalogo_producto_changelist' %}">Productos</a></li>
-            <li><a href="{% url 'admin:tendencias_tendencia_changelist' %}">Tendencias</a></li>
-            <li><a href="{% url 'admin:catalogo_material_changelist' %}">Inventario</a></li>
+            <li><a href="{% url 'catalogo:lista' %}">Productos</a></li>
+            <li><a href="{% url 'tendencias:lista' %}">Tendencias</a></li>
+            <li><a href="{% url 'catalogo:inventario' %}">Inventario</a></li>
             <li><a href="{% url 'panel:usuarios' %}" class="{% if request.resolver_match.view_name == 'panel:usuarios' %}activo{% endif %}">Usuarios</a></li>
             <li><a href="{% url 'informes:informes' %}" class="{% if request.resolver_match.view_name == 'informes:informes' %}activo{% endif %}">Informes</a></li>
           {% elif es_cliente %}
