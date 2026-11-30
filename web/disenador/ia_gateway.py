@@ -77,8 +77,24 @@ def descargar_imagen_backend(ruta):
     url = urljoin(url_base + '/', ruta.lstrip('/'))
     origen_base = urlparse(url_base)
     origen_imagen = urlparse(url)
-    if (origen_base.scheme, origen_base.netloc) != (origen_imagen.scheme, origen_imagen.netloc):
+    # La imagen puede vivir en el propio backend (modo disco) o en Supabase
+    # Storage (modo compartido). Ambos orígenes son válidos.
+    origenes_permitidos = {(origen_base.scheme, origen_base.netloc)}
+    supabase_url = getattr(settings, 'SUPABASE_URL', '')
+    origen_supabase = None
+    if supabase_url:
+        o = urlparse(supabase_url)
+        origenes_permitidos.add((o.scheme, o.netloc))
+        origen_supabase = (o.scheme, o.netloc)
+    if (origen_imagen.scheme, origen_imagen.netloc) not in origenes_permitidos:
         raise PuenteIAError('El backend devolvió una dirección de imagen no válida.')
+    # Supabase Storage es público: se descarga sin la autenticación del backend.
+    if origen_supabase is not None and (origen_imagen.scheme, origen_imagen.netloc) == origen_supabase:
+        try:
+            with urlopen(url, timeout=getattr(settings, 'AI_BACKEND_IMAGE_TIMEOUT', 240)) as respuesta:
+                return respuesta.read()
+        except (HTTPError, URLError, TimeoutError) as error:
+            raise PuenteIAError('No se pudo descargar la imagen generada.') from error
     return solicitar_backend(url, metodo='GET', bytes_respuesta=True)
 
 
