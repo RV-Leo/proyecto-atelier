@@ -129,13 +129,15 @@ public class ClienteGemini implements ClienteIa {
         // imagen quedan completamente en Pollinations y no gastan tokens Gemini.
         return "Fotografía editorial de producto de moda, prenda completa centrada, "
                 + "acabado realista, fondo de estudio limpio e iluminación suave. "
+                + "Solo la prenda, sin modelo ni persona: exhibida en maniquí invisible "
+                + "(ghost mannequin) o en plano (flat lay), sin cuerpo humano visible. "
                 + "Prenda: " + texto(prenda.getNombre())
                 + ". Tipo: " + texto(prenda.getTipoPrenda())
                 + ". Estilo: " + texto(prenda.getEstilo())
                 + ". Colores: " + texto(prenda.getColores())
                 + ". Tela: " + texto(prenda.getTela())
                 + ". Detalles: " + texto(prenda.getDescripcion())
-                + ". Sin texto, marcas ni logotipos.";
+                + ". Sin texto, marcas ni logotipos, sin personas ni modelos.";
     }
 
     @Override

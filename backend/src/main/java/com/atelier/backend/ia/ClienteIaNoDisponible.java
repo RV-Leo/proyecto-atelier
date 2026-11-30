@@ -38,7 +38,7 @@ public class ClienteIaNoDisponible implements ClienteIa {
         if (!vacio(prenda.getTela())) {
             sb.append(", tela ").append(prenda.getTela());
         }
-        return sb.append(". Fondo neutro, iluminación de estudio, prenda centrada.").toString();
+        return sb.append(". Fondo neutro, iluminación de estudio, prenda centrada, sin personas ni modelos.").toString();
     }
 
     @Override
