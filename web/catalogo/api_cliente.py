@@ -140,6 +140,10 @@ class Material:
     precio_unitario: float = 0.0
     activo: bool = True
     actualizado: str = ''
+    slug: str = ''
+    composicion_textil: str = ''
+    acabado: str = ''
+    ubicacion: str = ''
 
     UNIDADES = {
         'METRO': 'Metro',
@@ -158,8 +162,7 @@ class Material:
 
     @property
     def composicion(self) -> str:
-        # La API todavía no expone composición; se muestra el proveedor.
-        return ''
+        return self.composicion_textil
 
     @property
     def cantidad(self) -> float:
@@ -167,6 +170,11 @@ class Material:
 
     def get_unidad_medida_display(self) -> str:
         return self.UNIDADES.get((self.unidad or '').upper(), self.unidad or '')
+
+    def get_estado_display(self) -> str:
+        return {'AGOTADO': 'Agotado', 'BAJO': 'Stock bajo', 'DISPONIBLE': 'Disponible'}.get(
+            (self.estado or '').upper(), self.estado or '—'
+        )
 
     @property
     def agotado(self) -> bool:
@@ -195,6 +203,10 @@ class Material:
             precio_unitario=_numero(datos.get('precioUnitario')),
             activo=bool(datos.get('activo', True)),
             actualizado=datos.get('actualizadoEn') or '',
+            slug=datos.get('slug') or '',
+            composicion_textil=datos.get('composicion') or '',
+            acabado=datos.get('tipoTela') or '',
+            ubicacion=datos.get('ubicacion') or '',
         )
 
 
@@ -211,6 +223,13 @@ class TendenciaCatalogo:
     popularidad: int
     imagen: Any
     activa: bool = True
+    region: str = ''
+    fuente: str = ''
+    url_origen: str = ''
+    estilo: str = ''
+    tela: str = ''
+    slug: str = ''
+    orden: int = 0
 
     def get_tipo_display(self) -> str:
         return {'COLOR': 'Color', 'TELA': 'Tela', 'ESTILO': 'Estilo',
@@ -221,15 +240,26 @@ class TendenciaCatalogo:
         valores = [datos.get('estilo'), datos.get('tela'), datos.get('colores')]
         valores = [str(valor).strip() for valor in valores if valor and str(valor).strip()]
         url_imagen = (datos.get('imagenUrl') or '').strip()
+        if url_imagen:
+            from .storage_supabase import url_publica
+            url_imagen = url_publica(url_imagen)
         return cls(
             id=datos.get('id'),
             nombre=datos.get('titulo') or 'Tendencia textil',
             descripcion=' · '.join(valores) or 'Inspiración textil de ATELIER.',
             tipo='ESTILO' if datos.get('estilo') else ('TELA' if datos.get('tela') else 'COLOR'),
-            temporada='',
-            color='',
-            popularidad=0,
-            imagen=SimpleNamespace(url=url_imagen) if url_imagen else None,
+            temporada=datos.get('temporada') or '',
+            color=datos.get('color') or '',
+            popularidad=int(datos.get('popularidad') or 0),
+            imagen=SimpleNamespace(url=url_imagen, name=datos.get('imagenUrl') or '') if url_imagen else None,
+            activa=bool(datos.get('activa', True)),
+            region=datos.get('region') or '',
+            fuente=datos.get('fuente') or '',
+            url_origen=datos.get('urlOrigen') or '',
+            estilo=datos.get('estilo') or '',
+            tela=datos.get('tela') or '',
+            slug=datos.get('slug') or '',
+            orden=int(datos.get('orden') or 0),
         )
 
 
@@ -327,11 +357,9 @@ class ProductoCatalogo:
         ruta_imagen = (datos.get('imagen') or '').strip()
         imagen = None
         if ruta_imagen:
-            if ruta_imagen.startswith(('http://', 'https://', '/')):
-                url_imagen = ruta_imagen
-            else:
-                url_imagen = settings.MEDIA_URL.rstrip('/') + '/' + ruta_imagen.lstrip('/')
-            imagen = SimpleNamespace(url=url_imagen)
+            from .storage_supabase import url_publica
+            url_imagen = url_publica(ruta_imagen)
+            imagen = SimpleNamespace(url=url_imagen, name=ruta_imagen)
         return cls(
             id=datos.get('id'),
             nombre=datos.get('nombre') or '',
@@ -483,6 +511,14 @@ def crear_categoria_catalogo(cuerpo: dict[str, Any]) -> CategoriaCatalogo:
     return CategoriaCatalogo.desde_api(datos)
 
 
+def actualizar_categoria_catalogo(pk: int, cuerpo: dict[str, Any]) -> CategoriaCatalogo:
+    return CategoriaCatalogo.desde_api(_escribir('PUT', 'catalogo/categorias/%s' % pk, cuerpo))
+
+
+def eliminar_categoria_catalogo(pk: int) -> None:
+    _escribir('DELETE', 'catalogo/categorias/%s' % pk)
+
+
 def listar_productos_catalogo(
     pagina: int = 1,
     tamano: int = 12,
@@ -535,6 +571,30 @@ def actualizar_producto_catalogo(pk: int, cuerpo: dict[str, Any]) -> ProductoCat
 
 def eliminar_producto_catalogo(pk: int) -> None:
     _escribir('DELETE', 'catalogo/productos/%s' % pk)
+
+
+def crear_material(cuerpo: dict[str, Any]) -> Material:
+    return Material.desde_api(_escribir('POST', 'materiales', cuerpo))
+
+
+def actualizar_material(pk: int, cuerpo: dict[str, Any]) -> Material:
+    return Material.desde_api(_escribir('PUT', 'materiales/%s' % pk, cuerpo))
+
+
+def eliminar_material(pk: int) -> None:
+    _escribir('DELETE', 'materiales/%s' % pk)
+
+
+def crear_tendencia(cuerpo: dict[str, Any]) -> TendenciaCatalogo:
+    return TendenciaCatalogo.desde_api(_escribir('POST', 'tendencias', cuerpo))
+
+
+def actualizar_tendencia(pk: int, cuerpo: dict[str, Any]) -> TendenciaCatalogo:
+    return TendenciaCatalogo.desde_api(_escribir('PUT', 'tendencias/%s' % pk, cuerpo))
+
+
+def eliminar_tendencia(pk: int) -> None:
+    _escribir('DELETE', 'tendencias/%s' % pk)
 
 
 def listar_prendas(
@@ -592,10 +652,11 @@ def listar_materiales(q: str | None = None, estado: str | None = None) -> list[M
     return [Material.desde_api(item) for item in datos.get('items', [])]
 
 
-def listar_tendencias() -> list[TendenciaCatalogo]:
+def listar_tendencias(solo_activas: bool = False) -> list[TendenciaCatalogo]:
     """Obtiene todas las tendencias públicas desde la API conectada a Supabase."""
     datos = _get('tendencias') or {'items': []}
-    return [TendenciaCatalogo.desde_api(item) for item in datos.get('items', [])]
+    tendencias = [TendenciaCatalogo.desde_api(item) for item in datos.get('items', [])]
+    return [t for t in tendencias if t.activa] if solo_activas else tendencias
 
 
 def listar_datos_web(recurso: str, propietario: str | None = None) -> list[dict[str, Any]]:

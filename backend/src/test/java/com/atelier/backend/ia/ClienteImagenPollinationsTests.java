@@ -3,6 +3,10 @@ package com.atelier.backend.ia;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -11,7 +15,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 
@@ -42,7 +45,7 @@ class ClienteImagenPollinationsTests {
     Path carpetaTemporal;
 
     @Test
-    void guardaLaImagenDevueltaComoBytes() throws Exception {
+    void cargaLaImagenDevueltaEnSupabaseStorage() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
         ClienteImagenPollinations cliente = cliente(builder);
@@ -53,12 +56,7 @@ class ClienteImagenPollinationsTests {
 
         ClienteIa.ImagenGenerada imagen = cliente.generar("un vestido de lino", 1).get(0);
 
-        // La imagen debe servirse bajo /imagenes/ y con la extensión real.
-        assertTrue(imagen.url().startsWith("/imagenes/"), imagen.url());
-        Path guardada = carpetaTemporal.resolve(imagen.url().substring("/imagenes/".length()));
-        assertTrue(Files.exists(guardada), "el archivo debe existir en disco");
-        assertTrue(guardada.toString().endsWith(".jpg"), "un JPEG no puede llamarse .png");
-        assertEquals(JPEG.length, Files.size(guardada));
+        assertEquals("https://storage.test/diseno.jpg", imagen.url());
         servidor.verify();
     }
 
@@ -145,6 +143,9 @@ class ClienteImagenPollinationsTests {
         IaProperties propiedades = new IaProperties(
                 "https://gemini.test/v1", "", "gemini-texto", "", 0,
                 carpetaTemporal.toString(), BASE, "test-pollinations-key");
-        return new ClienteImagenPollinations(propiedades, new GuardadorImagenes(propiedades), builder);
+        SupabaseStorageClient storage = mock(SupabaseStorageClient.class);
+        when(storage.guardar(any(byte[].class), anyString(), anyString()))
+                .thenReturn("https://storage.test/diseno.jpg");
+        return new ClienteImagenPollinations(propiedades, new GuardadorImagenes(storage), builder);
     }
 }

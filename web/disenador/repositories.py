@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from django.conf import settings
-from django.core.files.storage import default_storage
+from django.core.files.base import ContentFile
 from django.http import Http404
 
 from catalogo import api_cliente
@@ -47,15 +47,23 @@ class _Relacion:
 class _Imagen:
     def __init__(self, nombre=''):
         self.name = nombre or ''
-        if self.name.startswith(('http://', 'https://', '/')):
-            self.url = self.name
+        if self.name:
+            from catalogo.storage_supabase import url_publica
+            self.url = url_publica(self.name)
         else:
-            self.url = (settings.MEDIA_URL.rstrip('/') + '/' + self.name.lstrip('/')) if self.name else ''
+            self.url = ''
 
     def __bool__(self):
         return bool(self.name)
 
     def open(self, modo='rb'):
+        if self.name.startswith(('http://', 'https://')):
+            import requests
+            from io import BytesIO
+            respuesta = requests.get(self.name, timeout=30)
+            respuesta.raise_for_status()
+            return BytesIO(respuesta.content)
+        from django.core.files.storage import default_storage
         return default_storage.open(self.name, modo)
 
 
@@ -183,7 +191,8 @@ class DisenadorRepository:
         if imagen:
             nombre = getattr(imagen, 'name', '') or f'disenos/{usuario.get_username()}-{pk}.png'
             if hasattr(imagen, 'read'):
-                ruta = default_storage.save(nombre, imagen)
+                from catalogo.storage_supabase import subir_imagen
+                ruta = subir_imagen(imagen, f'disenos/{usuario.get_username()}', nombre)
             else:
                 ruta = str(nombre)
         conversacion = datos.get('conversacion')

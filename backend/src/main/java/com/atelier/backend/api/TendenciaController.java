@@ -4,8 +4,10 @@ import java.net.URI;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -52,5 +54,16 @@ public class TendenciaController {
     public ResponseEntity<TendenciaResponse> crear(@Valid @RequestBody TendenciaRequest datos) {
         TendenciaResponse creada = servicio.crear(datos);
         return ResponseEntity.created(URI.create("/api/v1/tendencias/" + creada.id())).body(creada);
+    }
+
+    @PutMapping("/{id}")
+    public TendenciaResponse actualizar(@PathVariable Long id, @Valid @RequestBody TendenciaRequest datos) {
+        return servicio.actualizar(id, datos);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+        servicio.eliminar(id);
+        return ResponseEntity.noContent().build();
     }
 }

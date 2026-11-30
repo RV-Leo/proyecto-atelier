@@ -29,6 +29,27 @@ public class Tendencia {
     @Column(nullable = false, length = 200)
     private String titulo;
 
+    @Column(nullable = false, unique = true, length = 120)
+    private String slug;
+
+    @Column(nullable = false, length = 12)
+    private String tipo = "ESTILO";
+
+    @Column(nullable = false, length = 60)
+    private String temporada = "";
+
+    @Column(nullable = false, length = 20)
+    private String color = "";
+
+    @Column(nullable = false)
+    private int popularidad;
+
+    @Column(nullable = false)
+    private boolean activa = true;
+
+    @Column(nullable = false)
+    private int orden;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Region region;
@@ -75,6 +96,21 @@ public class Tendencia {
     public void setTitulo(String titulo) {
         this.titulo = titulo;
     }
+
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
+    public String getTipo() { return tipo; }
+    public void setTipo(String tipo) { this.tipo = tipo; }
+    public String getTemporada() { return temporada; }
+    public void setTemporada(String temporada) { this.temporada = temporada; }
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
+    public int getPopularidad() { return popularidad; }
+    public void setPopularidad(int popularidad) { this.popularidad = popularidad; }
+    public boolean isActiva() { return activa; }
+    public void setActiva(boolean activa) { this.activa = activa; }
+    public int getOrden() { return orden; }
+    public void setOrden(int orden) { this.orden = orden; }
 
     public Region getRegion() {
         return region;

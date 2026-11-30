@@ -31,11 +31,23 @@ public class Material {
     @Column(nullable = false, length = 150)
     private String nombre;
 
+    @Column(nullable = false, unique = true, length = 140)
+    private String slug;
+
     @Column(nullable = false, length = 40)
     private String tipo;
 
     @Column(length = 50)
     private String color;
+
+    @Column(length = 120)
+    private String composicion;
+
+    @Column(name = "tipo_tela", length = 80)
+    private String tipoTela;
+
+    @Column(length = 80)
+    private String ubicacion;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -81,6 +93,9 @@ public class Material {
         return nombre;
     }
 
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
+
     public void setNombre(String nombre) {
         this.nombre = nombre;
     }
@@ -100,6 +115,13 @@ public class Material {
     public void setColor(String color) {
         this.color = color;
     }
+
+    public String getComposicion() { return composicion; }
+    public void setComposicion(String composicion) { this.composicion = composicion; }
+    public String getTipoTela() { return tipoTela; }
+    public void setTipoTela(String tipoTela) { this.tipoTela = tipoTela; }
+    public String getUbicacion() { return ubicacion; }
+    public void setUbicacion(String ubicacion) { this.ubicacion = ubicacion; }
 
     public UnidadMedida getUnidad() {
         return unidad;

@@ -1,226 +1,103 @@
-# Base de datos de Atelier
+# Datos y servicios de ATELIER
 
-## Regla de oro
+## Arquitectura acordada
 
-**Supabase PostgreSQL es la base de datos compartida del proyecto.** Spring Boot publica la API para los datos que ya gestiona el backend; las tablas propias de Django también se alojan en ese mismo proyecto para conservar cuentas, sesiones, colecciones, conversaciones y auditoría entre dispositivos.
+Supabase PostgreSQL es el almacén compartido. Spring Boot es el dueño de los datos de negocio y ofrece la API REST que usa la web. Django conserva las cuentas, contraseñas, sesiones, permisos y las pantallas web, incluido el panel administrativo. El panel administra los datos de negocio llamando a Spring; no los escribe en los modelos Django antiguos.
 
-Django (la web) **no guarda prendas, materiales ni tendencias en su propia base**. Cuando necesita esos datos, los pide a la API REST del backend.
-
-```
-App móvil (Kotlin) ──┐
-                     ├──> API REST (Spring Boot) ──> PostgreSQL: atelier   ← datos de negocio
-Web (Django) ────────┘                                    │
-                                                          └──> Gateway IA (Django)
-```
-
-Django conserva la autenticación, las sesiones, la interfaz web y el panel de administración. Sus migraciones crean tablas Django con nombres propios en el esquema `public`; las tablas Spring/Flyway (`material`, `tendencia`, `prenda`, etc.) se mantienen separadas. Algunas áreas ya consultan Spring; las restantes siguen usando el ORM de Django, pero su base seleccionada debe ser Supabase.
-
-| Base | Contenido | Quién escribe | Quién lee |
-|---|---|---|---|
-| Supabase `postgres` | Tablas Spring (`prenda`, `material`, `tendencia`, etc.) y tablas Django (`auth_user`, `catalogo_*`, `cuentas_*`, `disenador_*`, `tendencias_*`, etc.) | Spring Boot y Django en sus tablas asignadas | APIs Spring y web Django |
-
-> El backend real vive en la rama `feature/backend-api-inventario` y su esquema lo gestiona **Flyway**. `spring.jpa.hibernate.ddl-auto=validate`: Hibernate nunca crea ni altera columnas. Si cambias una entidad, se agrega una migración nueva.
-
----
-
-## 1. Crear las bases de datos
-
-El script está en [`docs/sql/init-postgres.sql`](sql/init-postgres.sql).
-
-Ejecutarlo como superusuario `postgres` (pide su contraseña):
-
-```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -f docs\sql\init-postgres.sql
+```text
+Navegador ──> Django: interfaz, login, sesiones, permisos
+                    │ autenticación de servicio
+                    v
+              Spring Boot ──> Supabase PostgreSQL
+                    │         catálogo, inventario, tendencias,
+                    │         perfiles, colecciones, chat y auditoría
+                    └───────> Supabase Storage (imágenes públicas)
 ```
 
-Crea:
+Spring también es el gateway del chat y de generación de imágenes. Las claves privadas de Gemini, Pollinations, Supabase y la base PostgreSQL se configuran en el entorno local y no se guardan en Git.
 
-- rol `atelier` (contraseña `atelier`, **solo desarrollo local**)
-- base `atelier` (negocio)
-- base `atelier_web` (tablas internas de Django)
+### Qué se guarda dónde
 
-Es idempotente: si ya existen, no falla.
-
-### Verificar
-
-```powershell
-$env:PGPASSWORD="atelier"
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U atelier -d atelier -c "SELECT current_database(), current_user;"
-```
-
----
-
-## 2. Levantar el backend real (Spring Boot)
-
-El backend de `feature/backend-api-inventario` usa **Maven** y **Flyway**. Configuración por variables de entorno (valores por defecto entre paréntesis):
-
-| Variable | Por defecto | Descripción |
+| Datos | Servicio que los gestiona | Persistencia |
 |---|---|---|
-| `POSTGRES_URL` | `jdbc:postgresql://127.0.0.1:5432/atelier` | URL JDBC |
-| `POSTGRES_USER` | `atelier` | Usuario |
-| `POSTGRES_PASSWORD` | *(vacío)* | Contraseña |
-| `API_USER` | `atelier` | Usuario HTTP Basic |
-| `API_PASSWORD` | *(vacío)* | Contraseña HTTP Basic |
-| `IA_URL` | *(vacío)* | Servidor de IA; vacío = IA desactivada |
+| Usuarios, contraseñas, grupos, sesiones y permisos | Django | Tablas de identidad Django en Supabase PostgreSQL |
+| Productos, categorías, materiales, inventario y tendencias | Spring Boot | Tablas relacionales administradas con Flyway |
+| Perfiles, colecciones, favoritos, chat, diseños, auditoría y eventos de agentes | Spring Boot | Tabla `atelier_web_dato` (JSONB), migración Flyway V7 |
+| Imágenes de catálogo, perfiles, colecciones y diseños | Django o Spring, según quién la reciba | Bucket público `atelier-media` en Supabase Storage |
 
-Opción recomendada: crear `backend/src/main/resources/application-local.properties` (está en `.gitignore`, no se sube):
+Los modelos Django históricos de negocio continúan en el repositorio para leer y migrar los registros antiguos. La aplicación y el panel ya usan la API Spring para esos registros. Las migraciones no eliminan las tablas de origen automáticamente.
 
-```properties
-spring.datasource.password=atelier
-spring.security.user.password=atelier-dev
-```
+## Requisitos
 
-Y arrancar:
+- Java 21.
+- Python y el entorno `web/.venv` creado con `web/requirements.txt`.
+- Acceso al proyecto Supabase: contraseña de PostgreSQL y una clave `sb_secret_…` (o `service_role` antigua) para almacenar imágenes compartidas. La clave `sb_publishable` no sustituye ninguna de estas credenciales.
+- Claves de Gemini y Pollinations para las funciones respectivas de IA. No hacen falta para iniciar el sitio si no se usa IA.
 
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
-```
+## Arranque en Windows
 
-Si prefieres no crear el archivo, usa variables de entorno:
+Abre dos terminales PowerShell en la carpeta del repositorio. Los scripts piden la contraseña de PostgreSQL de forma oculta; también permiten introducir la clave privada (`sb_secret_…` o `service_role` antigua) de forma oculta. Presiona Enter en esa pregunta para omitir la carga compartida de imágenes. No pegues estas credenciales en comandos, archivos versionados ni chats.
 
-```powershell
-$env:POSTGRES_PASSWORD="atelier"
-$env:API_PASSWORD="atelier-dev"
-cd backend
-.\mvnw.cmd spring-boot:run
-```
-
-### Verificar que arrancó y que Flyway validó el esquema
-
-```powershell
-curl -u atelier:atelier-dev http://localhost:8080/actuator/health
-curl -u atelier:atelier-dev "http://localhost:8080/api/v1/prendas?pagina=1&tamano=5"
-```
-
-### Conectar el backend a Supabase (modo Session)
-
-Para Spring Boot se usa Supabase PostgreSQL por JDBC mediante **Shared Pooler / Session**
-(puerto 5432). El perfil `supabase` está preparado en
-`backend/src/main/resources/application-supabase.properties`. Hibernate valida
-las entidades y Flyway aplica migraciones versionadas. No se usa
-`ddl-auto=update`.
-
-En PowerShell, establece la contraseña localmente y arranca el backend con ese
-perfil:
-
-```powershell
-$env:SPRING_PROFILES_ACTIVE = "supabase"
-$env:SUPABASE_DB_PASSWORD = "<contraseña de PostgreSQL>"
-# Para desarrollo local coincide con web/.env.example:
-$env:API_USER = "atelier"
-$env:API_PASSWORD = "atelier-dev"
-Set-Location backend
-.\mvnw.cmd spring-boot:run
-```
-
-No uses la clave `sb_publishable` como contraseña de PostgreSQL. Tampoco
-restablezcas la contraseña del proyecto sin coordinarlo con el equipo, porque
-interrumpe las conexiones existentes. El perfil deja que Flyway ejecute
-migraciones versionadas; si Supabase no tiene el historial esperado, la
-aplicación se detendrá en vez de baselinar y omitir cambios previos.
-
-La URL y el usuario por defecto del perfil corresponden al Shared Pooler del
-proyecto Atelier. Si Supabase muestra valores distintos, se pueden sustituir
-por las variables `SUPABASE_JDBC_URL` y `SUPABASE_DB_USER`, sin poner secretos
-en archivos versionados.
-
-La API está bajo `/api/v1` y **todos** los endpoints piden HTTP Basic, salvo `/actuator/health`, `/actuator/info` e `/imagenes/**`.
-
-### Ver las tablas y el historial de Flyway
-
-```powershell
-$env:PGPASSWORD="atelier"
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U atelier -d atelier -c "\dt"
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U atelier -d atelier -c "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;"
-```
-
-### 2.1 Cargar los datos de ejemplo (opcional)
-
-Flyway crea el esquema, pero las tablas nacen **vacías**. Para tener las mismas prendas, materiales y tendencias que el resto del equipo:
-
-```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U atelier -d atelier -f docs\sql\atelier-datos.sql
-```
-
-- Es **solo datos**: no crea tablas. Primero hay que arrancar el backend una vez para que Flyway aplique V1–V5.
-- Solo funciona sobre una base vacía. Si ya hay prendas, se detiene con un error claro para no duplicar filas ni romper claves.
-- Contiene: 3 prendas, 2 materiales, 1 tendencia, 1 propuesta de diseño, 1 análisis de viabilidad y 1 fila de ficha técnica.
-- No incluye usuarios ni contraseñas.
-
-> **¿Por qué no se sube el directorio de datos de PostgreSQL?**
-> Porque `pgdata` es binario, depende de la versión instalada y de rutas absolutas. Lo que se comparte es el **esquema** (migraciones Flyway) más este **respaldo de datos** en SQL, que cualquiera puede cargar en su propia instalación.
-
----
-
-## 3. Conectar la web Django a Supabase
-
-Abre una terminal PowerShell para Spring y otra para Django. Primero inicia Spring desde `backend/`; el script solicita la contraseña oculta y Flyway aplica las migraciones pendientes:
+Terminal 1, Spring Boot:
 
 ```powershell
 cd C:\Users\anton\proyecto-atelier\backend
-powershell -ExecutionPolicy Bypass -File .\iniciar_supabase.ps1
+powershell.exe -ExecutionPolicy Bypass -File .\iniciar_supabase.ps1
 ```
 
-Con Spring ejecutándose, inicia Django desde `web/`:
+El script compila e inicia el backend con el perfil `supabase`. Flyway aplica las migraciones pendientes, incluida V8.
+
+Terminal 2, Django:
 
 ```powershell
 cd C:\Users\anton\proyecto-atelier\web
-powershell -ExecutionPolicy Bypass -File .\iniciar_supabase.ps1
+powershell.exe -ExecutionPolicy Bypass -File .\iniciar_supabase.ps1
 ```
 
-El segundo script solicita la contraseña sin mostrarla, crea las tablas propias de Django y, solo si las tablas de aplicación están vacías, importa los registros SQLite a Supabase. Si encuentra cualquier fila existente (incluidas cuentas), conserva la base compartida y omite la importación. Luego verifica que Spring tenga activa la migración V7, copia los historiales heredados a través de la API y levanta la web. El archivo `web/db.sqlite3` se conserva intacto como respaldo.
+El script crea o actualiza el esquema de autenticación Django, importa los datos locales una sola vez si Supabase aún no contiene datos web, sincroniza los registros comerciales heredados que falten a través de Spring, migra los datos privados web e intenta copiar las imágenes locales a Storage. No borra `web/db.sqlite3` ni los datos remotos existentes. Luego inicia el sitio en `http://127.0.0.1:8000/`.
 
-El script inicia la página usando la base Supabase. En la siguiente ejecución detecta los datos web ya existentes para no repetir la importación. El driver `psycopg` se instala desde `web/requirements.txt`.
+Si omites la clave privada, la página y los datos funcionan, pero las imágenes nuevas no se comparten entre dispositivos. Para que imágenes generadas por Spring y subidas por Django estén disponibles para el equipo, se debe proporcionar la misma clave al iniciar cada servicio. Las claves actuales `sb_secret_…` se envían solo en el encabezado `apikey`; las claves legacy `service_role` también aceptan `Authorization: Bearer`. El bucket público `atelier-media` se crea automáticamente.
 
-### Los datos de negocio se piden a la API
+### Configuración persistente opcional
 
-En Django **no** se define un modelo `Producto`/`Prenda` propio para el catálogo. Se consume el backend:
+Para evitar que un script vuelva a solicitar un secreto en tu dispositivo, puedes definirlo en un archivo local ignorado por Git (`web/.env`) o en variables de entorno del usuario. No copies una clave privada a `.env.example`. Variables reconocidas:
 
-```python
-import os
-import requests
+| Variable | Uso |
+|---|---|
+| `SUPABASE_DB_PASSWORD` | Contraseña de PostgreSQL del proyecto |
+| `SUPABASE_DB_HOST`, `SUPABASE_DB_PORT`, `SUPABASE_DB_USER`, `SUPABASE_DB_NAME` | Conexión Django; valores por defecto apuntan al Shared Pooler del proyecto |
+| `SUPABASE_URL` | URL del proyecto, usada por Storage |
+| `SUPABASE_STORAGE_BUCKET` | Bucket de imágenes (por defecto `atelier-media`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave privada para Storage: `sb_secret_…` o legacy `service_role`; nunca la publishable |
+| `API_USER`, `API_PASSWORD` | Autenticación HTTP entre Django y Spring |
+| `GEMINI_API_KEY`, `POLLINATIONS_API_KEY` | Proveedores de IA del backend Spring |
 
-API = os.environ.get("API_BASE_URL", "http://localhost:8080/api/v1")
-AUTH = (os.environ.get("API_USER", "atelier"), os.environ.get("API_PASSWORD", "atelier-dev"))
+`web/.env.example` solo documenta nombres y valores no secretos. `backend/src/main/resources/application-local.properties` está ignorado y sirve para configuración privada local.
 
-def listar_prendas(pagina=0, tamano=10, q=None):
-    params = {"pagina": pagina, "tamano": tamano}
-    if q:
-        params["q"] = q
-    r = requests.get(f"{API}/prendas", params=params, auth=AUTH, timeout=5)
-    r.raise_for_status()
-    return r.json()          # {items, pagina, tamano, total, totalPaginas, ...}
+## Importación y sincronización manual
 
-def prenda_por_slug(slug):
-    r = requests.get(f"{API}/prendas/slug/{slug}", auth=AUTH, timeout=5)
-    r.raise_for_status()
-    return r.json()
-```
-
-La API ya devuelve paginación, filtros (`q`, `estado`, `tipo`, `estilo`) y `slug`. El catálogo comercial, materiales, tendencias, perfiles, colecciones, favoritos, auditoría y actividad de agentes se consultan o guardan mediante Spring. El historial del chat y las propuestas de diseño todavía conservan escrituras Django y requieren el siguiente tramo de migración.
-
-### Datos privados de la web en Spring
-
-La migración Flyway `V7__datos_web_cliente.sql` agrega `atelier_web_dato` para auditoría, actividad de agentes y registros privados del usuario. Django usa `/api/v1/web/{recurso}` mediante autenticación de servicio; las contraseñas y sesiones permanecen en Django. Una vez reiniciado Spring con el perfil `supabase`, se pueden copiar los historiales existentes con:
+El iniciador Django ejecuta los comandos en este orden; con Spring y Django ya iniciados se pueden repetir:
 
 ```powershell
 cd C:\Users\anton\proyecto-atelier\web
+.\.venv\Scripts\python.exe manage.py sincronizar_catalogo_supabase
 .\.venv\Scripts\python.exe manage.py migrar_datos_web_api
+.\.venv\Scripts\python.exe manage.py migrar_imagenes_supabase
 ```
 
-El iniciador `web/iniciar_supabase.ps1` ejecuta este comando al arrancar. Si la web ya está abierta, puedes migrar sin reiniciarla con `powershell.exe -ExecutionPolicy Bypass -File .\migrar_datos_supabase_api.ps1` desde `web/`; solicita la contraseña de Supabase de forma oculta. Es idempotente y conserva las tablas heredadas como respaldo por ahora. Las imágenes siguen en el almacenamiento de medios de Django, mientras se prepara su traslado a Supabase Storage.
+Los comandos son reejecutables: omiten productos/materiales/tendencias ya presentes, preservan registros de origen y solo actualizan las referencias de imágenes al completar la carga. Las imágenes antiguas generadas que sigan disponibles desde el backend local también se copian; si ese archivo ya no existe, el comando avisa y conserva la referencia anterior.
 
----
+## Esquema
 
-## 4. Si algo falla
+- Flyway controla tablas y columnas de Spring. No cambies una migración ya aplicada: crea una `Vn__descripcion.sql` nueva. Hibernate valida con `ddl-auto=validate`.
+- V7 contiene el almacén web JSONB `atelier_web_dato`.
+- V8 agrega campos de gestión a materiales y tendencias.
+- Django conserva sus migraciones para autenticación, sesiones y las tablas históricas que aún sirven como origen de importación.
 
-| Error | Causa | Solución |
-|---|---|---|
-| `password authentication failed for user "atelier"` | Contraseña distinta | Reejecutar el script (restablece la contraseña) o ajustar `POSTGRES_PASSWORD` |
-| `Connection refused` | PostgreSQL apagado | Revisar el servicio `postgresql-x64-18` |
-| `Schema-validation: missing column/table` | Base sin migraciones o entidad desalineada | Arrancar el backend (Flyway aplica V1..V5) y no cambiar entidades sin migración |
-| `ModuleNotFoundError: No module named 'psycopg'` | Falta driver en Django | `pip install "psycopg[binary]"` |
-| Sigue apareciendo `db.sqlite3` | Settings sin cambiar | Corregir `DATABASES` y no ejecutar `migrate` hasta hacerlo |
+## Si algo falla
 
-El `.gitignore` bloquea `web/db.sqlite3`, pero eso solo evita subirlo: la idea es **no generarlo**.
+- **`Connection refused` en Django**: confirma que Spring está activo en `http://localhost:8080` y que `API_USER`/`API_PASSWORD` coinciden.
+- **Error de autenticación de PostgreSQL**: usa la contraseña de base de datos de Supabase, no la publishable key ni la service-role key.
+- **La API no tiene V7**: verifica que Spring use el perfil `supabase`, haya podido conectar y que Flyway haya terminado sin error. V7 habilita los datos privados; V8 habilita los campos nuevos de gestión.
+- **No aparecen imágenes en otro dispositivo**: vuelve a ejecutar el flujo con `SUPABASE_SERVICE_ROLE_KEY` configurada para ambos servicios, y ejecuta `migrar_imagenes_supabase`.
+- **No aparecen productos o colecciones**: con Spring arriba, vuelve a ejecutar `sincronizar_catalogo_supabase` y `migrar_datos_web_api`; los comandos no limpian Supabase.

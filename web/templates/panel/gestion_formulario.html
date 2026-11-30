@@ -9,7 +9,7 @@
       <div>
         <span class="seccion-etiqueta">Administración · {{ config.nombre }}</span>
         <h1 class="seccion-titulo">{% if objeto %}Editar {{ config.singular }}{% else %}Añadir {{ config.singular }}{% endif %}</h1>
-        <p class="seccion-subtitulo">Los cambios se guardan en los datos de ATELIER gestionados por Django.</p>
+        <p class="seccion-subtitulo">{% if recurso == 'usuarios' %}Las cuentas y credenciales se gestionan con Django.{% else %}Los datos se guardan en Supabase a través de Spring Boot.{% endif %}</p>
       </div>
       <a class="btn btn-ghost" href="{% url 'panel:gestion' recurso %}">Volver al listado</a>
     </div>

@@ -12,6 +12,17 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Carga opcional de configuración local sin dependencias adicionales. El .env
+# real está excluido por Git; las variables del sistema siempre tienen prioridad.
+_env_file = BASE_DIR / '.env'
+if _env_file.is_file():
+    for _line in _env_file.read_text(encoding='utf-8-sig').splitlines():
+        _line = _line.strip()
+        if not _line or _line.startswith('#') or '=' not in _line:
+            continue
+        _key, _value = _line.split('=', 1)
+        os.environ.setdefault(_key.strip(), _value.strip().strip('"').strip("'"))
+
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get(
@@ -91,8 +102,10 @@ _supabase_database = {
     'CONN_MAX_AGE': 0,
 }
 DATABASES = {
-    'default': _supabase_database if os.environ.get('ATELIER_USE_SUPABASE_DATABASE') == '1'
-    else _sqlite_database,
+    'default': _supabase_database if (
+        os.environ.get('ATELIER_USE_SUPABASE_DATABASE') == '1'
+        or bool(os.environ.get('SUPABASE_DB_PASSWORD'))
+    ) else _sqlite_database,
     'local_sqlite': _sqlite_database,
     'supabase': _supabase_database,
 }
@@ -186,3 +199,8 @@ API_BASE_URL = AI_BACKEND_URL.rstrip('/') + '/api/v1'
 API_USER = AI_BACKEND_USER
 API_PASSWORD = AI_BACKEND_PASSWORD
 API_TIMEOUT = AI_BACKEND_TIMEOUT
+
+# Supabase Storage para imágenes persistentes compartidas entre dispositivos.
+SUPABASE_URL = os.environ.get('SUPABASE_URL', 'https://nyhnchmjptviwvdxgror.supabase.co').rstrip('/')
+SUPABASE_STORAGE_BUCKET = os.environ.get('SUPABASE_STORAGE_BUCKET', 'atelier-media')
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')

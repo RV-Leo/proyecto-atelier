@@ -1,7 +1,5 @@
 """Casos de uso de cuentas y experiencia de cliente."""
 
-from django.core.files.storage import default_storage
-
 from .repositories import CuentasRepository
 
 
@@ -51,10 +49,8 @@ class CuentasService:
         datos = dict(formulario.cleaned_data)
         imagen = datos.pop('avatar', None)
         if imagen:
-            nombre = default_storage.save(
-                f'perfiles/{usuario.get_username()}-{imagen.name}', imagen
-            )
-            datos['avatar'] = nombre
+            from catalogo.storage_supabase import subir_imagen
+            datos['avatar'] = subir_imagen(imagen, f'perfiles/{usuario.get_username()}')
         return self.repository.guardar_perfil(usuario, datos)
 
     def alternar_favorito(self, usuario, producto_id):
@@ -68,10 +64,8 @@ class CuentasService:
         datos = dict(formulario.cleaned_data)
         imagen = datos.pop('imagen', None)
         if imagen:
-            nombre = default_storage.save(
-                f'colecciones/{usuario.get_username()}-{imagen.name}', imagen
-            )
-            datos['imagen'] = nombre
+            from catalogo.storage_supabase import subir_imagen
+            datos['imagen'] = subir_imagen(imagen, f'colecciones/{usuario.get_username()}')
         return self.repository.guardar_coleccion(usuario, datos)
 
     def detalle_coleccion(self, usuario, slug):
