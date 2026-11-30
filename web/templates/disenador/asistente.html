@@ -12,7 +12,6 @@
         <h1 class="seccion-titulo">Atelier IA</h1>
         <p class="seccion-subtitulo" style="margin-bottom:0">Consulta el catálogo, crea un diseño o pídele cambios en esta misma conversación.</p>
       </div>
-      {% if conversacion %}<a class="btn btn-ghost btn-compacto" href="{% url 'disenador:asistente' %}?nueva=1">Nueva conversación</a>{% endif %}
     </div>
 
     {% if not user.is_authenticated %}
@@ -23,7 +22,20 @@
       </div>
     {% endif %}
 
-    <div class="chat-unificado-panel" id="chat">
+    {% if user.is_authenticated %}<div class="chat-contenedor-layout">
+      <aside class="chat-historial" aria-label="Historial de conversaciones">
+        <div class="chat-historial-cabecera"><div><span class="chat-kicker">Tu espacio</span><h2>Tus conversaciones</h2></div><span class="chat-historial-total">{{ conversaciones|length }}</span></div>
+        <a class="chat-historial-nueva {% if es_conversacion_nueva or not conversacion %}activa{% endif %}" href="{% url 'disenador:asistente' %}?nueva=1"><span aria-hidden="true">＋</span><span>Nueva conversación</span></a>
+        {% if conversaciones %}<nav class="chat-historial-lista" aria-label="Conversaciones guardadas">
+          {% for item in conversaciones %}<a class="chat-historial-item {% if conversacion and conversacion.pk == item.pk %}activa{% endif %}" href="{% url 'disenador:asistente' %}?c={{ item.pk }}#chat" {% if conversacion and conversacion.pk == item.pk %}aria-current="page"{% endif %}>
+            <span class="chat-historial-titulo">{{ item.titulo|default:'Conversación sin título'|truncatechars:42 }}</span>
+            <span class="chat-historial-vista-previa">{{ item.vista_previa|default:'Empieza a conversar'|truncatechars:68 }}</span>
+            <time datetime="{{ item.actualizada|date:'c' }}">{{ item.actualizada|date:'d/m/Y · H:i' }}</time>
+          </a>{% endfor %}
+        </nav>{% else %}<p class="chat-historial-vacio">Aquí aparecerán tus conversaciones guardadas.</p>{% endif %}
+      </aside>
+      <div class="chat-unificado-panel" id="chat">
+    {% else %}<div class="chat-unificado-panel" id="chat">{% endif %}
       <div class="conversacion-head">
         <div class="chat-identidad">
           <span class="chat-avatar" aria-hidden="true">A</span>
@@ -107,6 +119,7 @@
         </form>
       {% endif %}
     </div>
+    {% if user.is_authenticated %}</div>{% endif %}
   </div>
 </section>
 {% endblock %}

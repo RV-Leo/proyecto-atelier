@@ -28,6 +28,11 @@ def asistente(request):
         'conversacion': conversacion,
         'propuestas': propuestas,
         'timeline': timeline,
+        'conversaciones': (
+            servicio_diseno.repository.conversaciones_usuario(request.user)
+            if request.user.is_authenticated else []
+        ),
+        'es_conversacion_nueva': bool(request.GET.get('nueva')),
     }
     return render(request, 'disenador/asistente.html', contexto)
 

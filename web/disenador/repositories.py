@@ -34,7 +34,12 @@ class _Relacion:
 
     def order_by(self, campo):
         elementos = self.getter()
-        return sorted(elementos, key=lambda x: getattr(x, campo.lstrip('-'), None), reverse=campo.startswith('-'))
+        ordenados = sorted(
+            elementos,
+            key=lambda x: getattr(x, campo.lstrip('-'), None),
+            reverse=campo.startswith('-'),
+        )
+        return _ListaRelacion(ordenados)
 
     def first(self):
         items = self.getter()
@@ -42,6 +47,13 @@ class _Relacion:
 
     def count(self):
         return len(self.getter())
+
+
+class _ListaRelacion(list):
+    """Lista ordenada que conserva el método ``first`` de un QuerySet."""
+
+    def first(self):
+        return self[0] if self else None
 
 
 class _Imagen:
@@ -141,6 +153,28 @@ class DisenadorRepository:
         filas = self._filas('conversacion', usuario)
         filas.sort(key=lambda f: _fecha(f.get('datos', {}).get('actualizada') or f.get('actualizadoEn')), reverse=True)
         return self._conversacion(filas[0], usuario) if filas else None
+
+    def conversaciones_usuario(self, usuario):
+        """Devuelve las conversaciones del usuario con una vista previa reciente."""
+        filas = self._filas('conversacion', usuario)
+        mensajes = self._filas('mensaje', usuario)
+        ultimos = {}
+        for fila in mensajes:
+            datos = fila.get('datos', {})
+            clave_conv = str(datos.get('conversacion_id') or '').replace('legado-', '')
+            if not clave_conv:
+                continue
+            fecha = _fecha(datos.get('creada') or fila.get('actualizadoEn'))
+            if clave_conv not in ultimos or fecha > ultimos[clave_conv][0]:
+                ultimos[clave_conv] = (fecha, datos.get('texto', ''))
+
+        conversaciones = []
+        for fila in filas:
+            conversacion = self._conversacion(fila, usuario)
+            ultimo = ultimos.get(str(conversacion.pk))
+            conversacion.vista_previa = (ultimo[1] if ultimo else conversacion.titulo)[:110]
+            conversaciones.append(conversacion)
+        return sorted(conversaciones, key=lambda item: item.actualizada, reverse=True)
 
     def propuestas_conversacion(self, conversacion):
         return conversacion.propuestas.all()
