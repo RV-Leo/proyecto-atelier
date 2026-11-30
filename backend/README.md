@@ -27,7 +27,7 @@ cd backend
 - **Datos de negocio:** productos, categorías, materiales, inventario y tendencias en tablas relacionales.
 - **Datos de la aplicación web:** perfiles, colecciones, favoritos, conversaciones, mensajes, diseños, auditoría y actividad de agentes en `atelier_web_dato` (JSONB).
 - **Migraciones:** Flyway V1–V8 administra el esquema; Hibernate solo valida con `ddl-auto=validate`.
-- **Imágenes generadas:** `GuardadorImagenes` guarda en el bucket público `atelier-media` de Supabase Storage. Requiere `SUPABASE_SERVICE_ROLE_KEY`; si no se configura, la generación no puede guardar imágenes compartidas.
+- **Imágenes generadas:** `GuardadorImagenes` guarda en el bucket público `atelier-media` de Supabase Storage cuando existe `SUPABASE_SERVICE_ROLE_KEY`; sin ella, escribe en `atelier.ia.directorio-imagenes` y sirve desde `/imagenes/**`. El modo disco permite probar la generación sin credenciales, pero solo desde el equipo donde corre el backend.
 - **IA:** Gemini se usa para conversaciones y texto; las imágenes se crean o editan con una **cadena de respaldo de tres niveles**: Pollinations de pago, Pollinations gratuito y AI Horde. `GEMINI_API_KEY` y `POLLINATIONS_API_KEY` permanecen solo en Spring.
 - **Agentes:** `OrquestadorAgentes` filtra el tema ATELIER y enruta a especialistas de catálogo, diseño textil, inventario/viabilidad, tendencias y funcionamiento del proyecto. Son roles del mismo backend y proveedor; no son procesos independientes ni el worker experimental de `feature/ai-worker`.
 
@@ -68,7 +68,7 @@ La app móvil Android de desarrollo apunta por defecto a `http://10.0.2.2:8080/`
 - Espera máxima de AI Horde: `AI_HORDE_ESPERA_MAXIMA_SEGUNDOS=260`. Django usa `ATELIER_BACKEND_IMAGE_TIMEOUT=330` para no cortar la petición antes que el backend.
 - Verificado en real: generación `201` con JPEG y edición `200` en 172 s con WebP. Un segundo intento devolvió `503` porque la cola de AI Horde superó los 260 s.
 
-`GuardadorImagenes` detecta el formato por firma mágica (JPEG, PNG, GIF o WebP), guarda la imagen en Storage o en disco según el perfil y publica una ruta servida por `/imagenes/**` sin autenticación (un `<img>` no puede enviar Basic Auth). La generación y la edición siguen protegidas.
+`GuardadorImagenes` detecta el formato por firma mágica (JPEG, PNG, GIF o WebP), guarda la imagen en Supabase Storage si hay clave y, si no, en el directorio local, y publica una ruta servida por `/imagenes/**` sin autenticación (un `<img>` no puede enviar Basic Auth). La generación y la edición siguen protegidas.
 
 ### Endpoint directo de generación
 

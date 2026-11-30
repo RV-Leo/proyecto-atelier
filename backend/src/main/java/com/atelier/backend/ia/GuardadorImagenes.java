@@ -1,10 +1,18 @@
 package com.atelier.backend.ia;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import com.atelier.backend.config.IaProperties;
 
 /**
  * Guarda las imágenes que devuelve el modelo en el almacenamiento compartido.
@@ -14,14 +22,38 @@ import org.springframework.stereotype.Component;
  * el archivo (JPEG). Ambos casos acaban aquí, y la extensión se elige mirando
  * las firmas mágicas del archivo para asignar el Content-Type correcto antes
  * de subirlas a Supabase Storage.
+ *
+ * <p>Si no hay {@code SUPABASE_SERVICE_ROLE_KEY}, las imágenes se guardan en
+ * {@code atelier.ia.directorio-imagenes} y se sirven bajo {@code /imagenes/}.
+ * Ese modo permite probar la generación sin credenciales, pero solo las ve el
+ * equipo donde corre el backend.
  */
 @Component
 public class GuardadorImagenes {
 
-    private final SupabaseStorageClient storage;
+    private static final Logger log = LoggerFactory.getLogger(GuardadorImagenes.class);
 
-    public GuardadorImagenes(SupabaseStorageClient storage) {
+    private final SupabaseStorageClient storage;
+    private final Path directorioLocal;
+    private final boolean usarDisco;
+
+    @Autowired
+    public GuardadorImagenes(SupabaseStorageClient storage, IaProperties propiedades) {
         this.storage = storage;
+        String directorio = propiedades.directorioImagenes();
+        this.directorioLocal = directorio == null || directorio.isBlank() ? null : Path.of(directorio);
+        this.usarDisco = !storage.configurado();
+        if (usarDisco) {
+            log.warn("SUPABASE_SERVICE_ROLE_KEY no está configurada: las imágenes se guardarán en {} "
+                    + "y solo serán visibles en este equipo.", directorioLocal);
+        }
+    }
+
+    /** Constructor para pruebas: usa directamente el almacenamiento indicado. */
+    GuardadorImagenes(SupabaseStorageClient storage) {
+        this.storage = storage;
+        this.directorioLocal = null;
+        this.usarDisco = false;
     }
 
     public String guardar(String base64) {
@@ -47,7 +79,24 @@ public class GuardadorImagenes {
             default -> "image/png";
         };
         String ruta = "disenos/" + LocalDate.now() + "/" + UUID.randomUUID() + "." + extension;
+        if (usarDisco) {
+            return guardarEnDisco(bytes, ruta);
+        }
         return storage.guardar(bytes, contentType, ruta);
+    }
+
+    private String guardarEnDisco(byte[] bytes, String ruta) {
+        if (directorioLocal == null) {
+            throw new IaNoDisponibleException("No hay un directorio local configurado para las imágenes.");
+        }
+        try {
+            Path destino = directorioLocal.resolve(ruta);
+            Files.createDirectories(destino.getParent());
+            Files.write(destino, bytes);
+            return "/imagenes/" + ruta;
+        } catch (IOException error) {
+            throw new IaNoDisponibleException("No se pudo guardar la imagen en " + directorioLocal + ".", error);
+        }
     }
 
     /** Extensión según las firmas mágicas; png por defecto, como siempre. */
