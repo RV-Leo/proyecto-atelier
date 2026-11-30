@@ -47,8 +47,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
 import com.tecsup.atelier.ui.components.ImagenPrendaFashion
-import com.tecsup.atelier.ui.modelo.DatosFake
 import com.tecsup.atelier.ui.theme.AtelierTheme
+import com.tecsup.atelier.viewmodel.AsistenteIaViewModel
 
 data class MensajeChat(
     val remitente: String,
@@ -248,8 +248,6 @@ fun AiAssistantScreen(
 
 @Composable
 private fun BurbujaMensajeChat(mensaje: MensajeChat) {
-    val productoMuestra = DatosFake.productos.first()
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = if (mensaje.esUsuario) Alignment.End else Alignment.Start
@@ -290,11 +288,6 @@ private fun BurbujaMensajeChat(mensaje: MensajeChat) {
                                     .height(100.dp)
                                     .clip(RoundedCornerShape(12.dp))
                             ) {
-                                ImagenPrendaFashion(
-                                    producto = productoMuestra,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-
                                 Surface(
                                     color = MaterialTheme.colorScheme.secondary,
                                     shape = RoundedCornerShape(8.dp),

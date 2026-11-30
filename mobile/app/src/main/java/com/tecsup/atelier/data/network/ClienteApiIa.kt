@@ -1,5 +1,6 @@
 package com.tecsup.atelier.data.network
 
+import com.tecsup.atelier.data.remote.api.ServicioApiIa
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor

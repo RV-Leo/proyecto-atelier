@@ -35,8 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.tecsup.atelier.ui.modelo.CarritoManager
-import com.tecsup.atelier.ui.modelo.Producto
+import com.tecsup.atelier.model.Producto
+import com.tecsup.atelier.ui.navigation.Rutas
 import com.tecsup.atelier.ui.screens.auth.LoginScreen
 import com.tecsup.atelier.ui.screens.carrito.CarritoScreen
 import com.tecsup.atelier.ui.screens.carrito.ConfirmacionPedidoScreen
@@ -103,8 +103,7 @@ fun AppNavegacion() {
                             DetalleProductoScreen(
                                 producto = productoSeleccionado!!,
                                 alVolver = { productoSeleccionado = null },
-                                alAgregarAlCarrito = { prod, talla, cant ->
-                                    CarritoManager.agregarProducto(prod, talla, cant)
+                                alAgregarAlCarrito = {
                                     productoSeleccionado = null
                                     mostrandoCarrito = true
                                 }
@@ -124,6 +123,9 @@ fun AppNavegacion() {
                                     },
                                     alAbrirCarrito = {
                                         mostrandoCarrito = true
+                                    },
+                                    alAbrirPerfil = {
+                                        rutaActual = Rutas.Perfil.ruta
                                     },
                                     alAbrirIaAssistant = {
                                         rutaActual = Rutas.IA.ruta

@@ -47,53 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
+import com.tecsup.atelier.model.Pedido
 import com.tecsup.atelier.ui.components.ImagenPrendaFashion
-import com.tecsup.atelier.ui.modelo.DatosFake
 import com.tecsup.atelier.ui.theme.AtelierTheme
-
-data class ItemPedido(
-    val idPedido: String,
-    val fecha: String,
-    val resumenProductos: String,
-    val montoTotal: Double,
-    val estado: String,
-    val pasoEstado: Int, // 1: Confirmado, 2: Preparando, 3: En camino, 4: Entregado
-    val colorEstadoHex: Long,
-    val idProductoPrenda: String = "1"
-)
-
-val pedidosEjemplo = listOf(
-    ItemPedido(
-        idPedido = "#AT-8492",
-        fecha = "24 de Mayo, 2026",
-        resumenProductos = "1x Polo Pima Executive, 1x Pantalón Denim Slim",
-        montoTotal = 229.80,
-        estado = "En camino",
-        pasoEstado = 3,
-        colorEstadoHex = 0xFF1976D2,
-        idProductoPrenda = "1"
-    ),
-    ItemPedido(
-        idPedido = "#AT-7120",
-        fecha = "10 de Mayo, 2026",
-        resumenProductos = "1x Casaca Denim Heavyweight Indigo",
-        montoTotal = 219.90,
-        estado = "Entregado",
-        pasoEstado = 4,
-        colorEstadoHex = 0xFF388E3C,
-        idProductoPrenda = "3"
-    ),
-    ItemPedido(
-        idPedido = "#AT-6501",
-        fecha = "28 de Abril, 2026",
-        resumenProductos = "1x Saco Blazer Structured Ivory",
-        montoTotal = 289.90,
-        estado = "Entregado",
-        pasoEstado = 4,
-        colorEstadoHex = 0xFF388E3C,
-        idProductoPrenda = "4"
-    )
-)
+import com.tecsup.atelier.viewmodel.OrdersViewModel
 
 @Composable
 fun OrdersScreen(
@@ -175,11 +132,22 @@ fun OrdersScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(bottom = 90.dp)
         ) {
-            items(uiState.pedidosFiltrados, key = { it.idPedido }) { pedido ->
-                TarjetaPedidoPro(
-                    pedido = pedido,
-                    alRastrear = { alSeleccionarRastrear(pedido.idPedido) }
-                )
+            if (uiState.pedidosFiltrados.isEmpty()) {
+                item {
+                    Text(
+                        text = "Aún no tienes pedidos. Registra uno desde tu carrito.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)
+                    )
+                }
+            } else {
+                items(uiState.pedidosFiltrados, key = { it.id }) { pedido ->
+                    TarjetaPedidoPro(
+                        pedido = pedido,
+                        alRastrear = { alSeleccionarRastrear(pedido.id) }
+                    )
+                }
             }
         }
     }
@@ -187,11 +155,9 @@ fun OrdersScreen(
 
 @Composable
 private fun TarjetaPedidoPro(
-    pedido: ItemPedido,
+    pedido: Pedido,
     alRastrear: () -> Unit
 ) {
-    val productoMuestra = DatosFake.productos.firstOrNull { it.id == pedido.idProductoPrenda } ?: DatosFake.productos.first()
-
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
@@ -215,7 +181,7 @@ private fun TarjetaPedidoPro(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = pedido.idPedido,
+                        text = pedido.id,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -254,19 +220,6 @@ private fun TarjetaPedidoPro(
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                ) {
-                    ImagenPrendaFashion(
-                        producto = productoMuestra,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = pedido.resumenProductos,
@@ -275,7 +228,7 @@ private fun TarjetaPedidoPro(
                         maxLines = 1
                     )
                     Text(
-                        text = "Total: S/ ${"%.2f".format(pedido.montoTotal)}",
+                        text = "Total: S/ ${"%.2f".format(pedido.total)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
