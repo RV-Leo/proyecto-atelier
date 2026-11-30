@@ -6,7 +6,7 @@ from .models import Tendencia
 
 class TendenciasRepository:
     def activas(self):
-        return api_cliente.listar_tendencias()
+        return api_cliente.listar_tendencias(solo_activas=True)
 
     def temporadas(self):
         return sorted({t.temporada for t in self.activas() if t.temporada})

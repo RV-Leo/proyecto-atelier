@@ -21,7 +21,8 @@ class CuentasRepository:
             datos = self.guardar_perfil(usuario, {})
             return datos
         if datos.get('avatar'):
-            datos['avatar'] = SimpleNamespace(url=settings.MEDIA_URL + datos['avatar'])
+            from catalogo.storage_supabase import url_publica
+            datos['avatar'] = SimpleNamespace(url=url_publica(datos['avatar']))
         return SimpleNamespace(usuario=usuario, **datos)
 
     def crear_o_obtener_perfil(self, usuario):
@@ -39,8 +40,9 @@ class CuentasRepository:
         actuales.setdefault('acepta_comunicaciones', True)
         actuales.update(datos)
         imagen = actuales.get('avatar')
-        if imagen and not str(imagen).startswith(('http://', 'https://', '/')):
-            actuales['avatar'] = SimpleNamespace(url=settings.MEDIA_URL + str(imagen))
+        if imagen:
+            from catalogo.storage_supabase import url_publica
+            actuales['avatar'] = SimpleNamespace(url=url_publica(str(imagen)))
         guardados = api_cliente.guardar_dato_web('perfil', propietario, 'principal', {
             k: v for k, v in actuales.items() if k != 'usuario' and not hasattr(v, 'url')
         })
@@ -168,7 +170,11 @@ class CuentasRepository:
         datos = fila.get('datos', {})
         productos = [self.producto_por_id(i) for i in datos.get('productos_ids', [])]
         ruta = datos.get('imagen')
-        imagen = SimpleNamespace(url=settings.MEDIA_URL + ruta) if ruta else None
+        if ruta:
+            from catalogo.storage_supabase import url_publica
+            imagen = SimpleNamespace(url=url_publica(ruta))
+        else:
+            imagen = None
         creada = datos.get('creada') or fila.get('creadoEn')
         if isinstance(creada, str):
             creada = datetime.fromisoformat(creada.replace('Z', '+00:00'))

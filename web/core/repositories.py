@@ -18,7 +18,7 @@ class CoreRepository:
             categorias = api_cliente.listar_categorias_catalogo()
             pagina = api_cliente.listar_productos_catalogo(pagina=1, tamano=100)
             productos = pagina.object_list
-            tendencias = api_cliente.listar_tendencias()
+            tendencias = api_cliente.listar_tendencias(solo_activas=True)
         except api_cliente.ApiNoDisponible:
             categorias, productos, tendencias = [], [], []
         try:
@@ -46,7 +46,7 @@ class CoreRepository:
             categorias_api = api_cliente.listar_categorias_catalogo()
             productos_pagina = api_cliente.listar_productos_catalogo(pagina=1, tamano=100)
             productos = productos_pagina.object_list
-            tendencias = api_cliente.listar_tendencias()
+            tendencias = api_cliente.listar_tendencias(solo_activas=True)
             total_productos = productos_pagina.paginator.count
         except api_cliente.ApiNoDisponible as exc:
             materiales, categorias_api, productos, tendencias = [], [], [], []
@@ -154,7 +154,7 @@ class CoreRepository:
             categorias_api = api_cliente.listar_categorias_catalogo()
             pagina = api_cliente.listar_productos_catalogo(pagina=1, tamano=100)
             productos = pagina.object_list
-            tendencias = api_cliente.listar_tendencias()
+            tendencias = api_cliente.listar_tendencias(solo_activas=True)
             total_productos = pagina.paginator.count
         except api_cliente.ApiNoDisponible as exc:
             materiales, categorias_api, productos, tendencias = [], [], [], []

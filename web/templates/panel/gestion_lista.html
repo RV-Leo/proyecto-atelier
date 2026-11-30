@@ -23,6 +23,8 @@
       <span>{% if total == 1 %}registro{% else %}registros{% endif %} conectados al sistema</span>
     </div>
 
+    {% if error_api %}<div class="aviso aviso-error" role="alert">{{ error_api }} Verifica que Spring Boot esté activo.</div>{% endif %}
+
     <form class="gestion-admin-busqueda" method="get" role="search">
       <label class="sr-only" for="gestion-buscar">Buscar {{ config.nombre|lower }}</label>
       <input id="gestion-buscar" type="search" name="q" value="{{ consulta }}" placeholder="Buscar en {{ config.nombre|lower }}…">
