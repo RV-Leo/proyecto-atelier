@@ -49,7 +49,10 @@ class CatalogoRepository:
         )[:limite]
 
     def es_favorito(self, usuario, producto):
-        return usuario.favoritos.filter(producto=producto).exists()
+        from . import api_cliente
+        return api_cliente.obtener_dato_web(
+            'favorito', usuario.get_username(), str(producto.pk)
+        ) is not None
 
     def materiales(self, filtros):
         materiales = Material.objects.all()

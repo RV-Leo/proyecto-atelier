@@ -1,4 +1,4 @@
-"""Crea las cuentas de demostración de ATELIER en cualquier base de datos.
+"""Crea cuentas de demostración solo en la base SQLite local.
 
 Al ejecutar ``migrate`` (por ejemplo en un clon nuevo o en otro dispositivo)
 esta migración garantiza que existan las tres cuentas de desarrollo:
@@ -9,9 +9,8 @@ esta migración garantiza que existan las tres cuentas de desarrollo:
 
 Advertencia de seguridad
 ------------------------
-Estas contraseñas son EXCLUSIVAMENTE para desarrollo local. No deben usarse en
-producción. Este archivo acompaña a ``manage.py configurar_cuentas`` y solo crea
-las cuentas si aún no existen (no pisa contraseñas ya cambiadas).
+Estas contraseñas son EXCLUSIVAMENTE para desarrollo local. No se crean en la
+base compartida de Supabase ni deben usarse en producción.
 """
 
 from django.contrib.auth.hashers import make_password
@@ -49,6 +48,11 @@ CUENTAS = [
 
 
 def crear_cuentas(apps, schema_editor):
+    # Shared Supabase instances must never receive the hard-coded development
+    # credentials. The local SQLite migration still seeds them for demos.
+    if schema_editor.connection.alias == 'supabase':
+        return
+
     Usuario = apps.get_model('auth', 'User')
     Group = apps.get_model('auth', 'Group')
     Perfil = apps.get_model('cuentas', 'Perfil')

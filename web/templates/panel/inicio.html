@@ -5,6 +5,11 @@
 {% block contenido %}
   <section class="seccion">
     <div class="contenedor">
+      {% if error_api %}
+        <div class="nota-demo" role="alert">
+          <strong>Datos comerciales no disponibles.</strong> {{ error_api }}
+        </div>
+      {% endif %}
 
       <div class="panel-encabezado">
         <div>

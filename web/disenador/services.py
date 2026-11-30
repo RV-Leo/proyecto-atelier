@@ -1,8 +1,6 @@
 """Casos de uso del asistente de diseño."""
 
-from core.models import ActividadAgente
 from django.core.files.base import ContentFile
-from django.db import transaction
 from .ia_gateway import ClientePuenteIA, PuenteIAError
 from .models import Mensaje
 from .repositories import DisenadorRepository
@@ -117,38 +115,38 @@ class DisenoService:
         return {'tipo': 'texto', **detalle}
 
     def _guardar_respuesta(self, usuario, conversacion, texto, resultado):
-        """Guarda la respuesta ya recibida en una transacción corta."""
-        with transaction.atomic():
-            if resultado['tipo'] == 'edicion_imagen':
-                propuesta = resultado['propuesta']
-                self.repository.crear_propuesta(
-                    usuario=usuario, conversacion=conversacion, prompt=texto,
-                    tipo_prenda=propuesta.tipo_prenda, estilo=propuesta.estilo,
-                    temporada=propuesta.temporada, calidad=propuesta.calidad,
-                    paleta=propuesta.paleta, resultado_resumen=f'Edición: {texto}',
-                    imagen=ContentFile(resultado['bytes'], name=resultado['nombre']),
-                    es_favorita=False, es_demo=False,
-                )
-                respuesta = (
-                    'He actualizado el diseño con el cambio que pediste. La nueva versión aparece aquí; '
-                    'la anterior queda guardada en la conversación.'
-                )
-                self.repository.crear_mensaje(conversacion, Mensaje.Rol.ASISTENTE, respuesta)
-            elif resultado['tipo'] == 'crear_imagen':
-                self._guardar_propuestas(usuario, conversacion, texto, resultado['resultado'])
-                self.repository.crear_mensaje(
-                    conversacion, Mensaje.Rol.ASISTENTE,
-                    'Generé una imagen para tu pedido. Puedes pedirme cambios aquí mismo.',
-                )
-            else:
-                self.repository.crear_mensaje(
-                    conversacion, Mensaje.Rol.ASISTENTE, resultado['respuesta']
-                )
-                ActividadAgente.objects.create(
-                    agente=resultado.get('agente') or 'ATELIER IA',
-                    estado=resultado.get('estado') or ActividadAgente.Estado.COMPLETADO,
-                    usuario=usuario,
-                )
+        """Persiste en Spring/Supabase la respuesta ya recibida."""
+        if resultado['tipo'] == 'edicion_imagen':
+            propuesta = resultado['propuesta']
+            self.repository.crear_propuesta(
+                usuario=usuario, conversacion=conversacion, prompt=texto,
+                tipo_prenda=propuesta.tipo_prenda, estilo=propuesta.estilo,
+                temporada=propuesta.temporada, calidad=propuesta.calidad,
+                paleta=propuesta.paleta, resultado_resumen=f'Edición: {texto}',
+                imagen=ContentFile(resultado['bytes'], name=resultado['nombre']),
+                es_favorita=False, es_demo=False,
+            )
+            respuesta = (
+                'He actualizado el diseño con el cambio que pediste. La nueva versión aparece aquí; '
+                'la anterior queda guardada en la conversación.'
+            )
+            self.repository.crear_mensaje(conversacion, Mensaje.Rol.ASISTENTE, respuesta)
+        elif resultado['tipo'] == 'crear_imagen':
+            self._guardar_propuestas(usuario, conversacion, texto, resultado['resultado'])
+            self.repository.crear_mensaje(
+                conversacion, Mensaje.Rol.ASISTENTE,
+                'Generé una imagen para tu pedido. Puedes pedirme cambios aquí mismo.',
+            )
+        else:
+            self.repository.crear_mensaje(
+                conversacion, Mensaje.Rol.ASISTENTE, resultado['respuesta']
+            )
+            from catalogo.api_cliente import registrar_actividad_agente
+            registrar_actividad_agente(
+                agente=resultado.get('agente') or 'ATELIER IA',
+                estado=resultado.get('estado') or 'completado',
+                usuario=usuario.get_username(),
+            )
         return conversacion
 
     def editar_mensaje(self, usuario, mensaje_id, texto, request):
@@ -156,24 +154,14 @@ class DisenoService:
 
         Los mensajes posteriores salen de la conversación actual. Los diseños
         posteriores se conservan en Mis diseños, pero se desvinculan del chat.
-        La llamada externa se realiza antes de abrir las transacciones de escritura.
+        La llamada externa se realiza antes de mutar los datos persistidos.
         Si la IA falla, el historial original permanece intacto.
         """
         mensaje = self.repository.mensaje_usuario(usuario, mensaje_id)
         conversacion = mensaje.conversacion
-        ultimo_mensaje_existente = (
-            conversacion.mensajes.order_by('-pk').values_list('pk', flat=True).first() or 0
-        )
-        ultima_propuesta_existente = (
-            conversacion.propuestas.order_by('-pk').values_list('pk', flat=True).first() or 0
-        )
-
-        # Esta parte puede esperar a Gemini o al generador de imágenes. No se
-        # mantiene un bloqueo de escritura de SQLite durante esa llamada.
-        previos = list(
-            conversacion.mensajes.filter(pk__lt=mensaje.pk).order_by('-creada')[:19]
-        )
-        previos.reverse()
+        # La llamada externa ocurre antes de modificar el historial guardado.
+        previos = [m for m in conversacion.mensajes.all() if m.pk < mensaje.pk]
+        previos = sorted(previos, key=lambda m: m.creada)[-19:]
         historial = [
             {
                 'role': 'user' if anterior.rol == Mensaje.Rol.USUARIO else 'assistant',
@@ -182,26 +170,17 @@ class DisenoService:
             for anterior in previos
         ]
         mensajes = (historial + [{'role': 'user', 'content': texto}])[-20:]
-        propuesta = conversacion.propuestas.filter(
-            creada__lt=mensaje.creada
-        ).order_by('-creada').first()
+        propuestas_previas = [p for p in conversacion.propuestas.all() if p.creada < mensaje.creada]
+        propuesta = sorted(propuestas_previas, key=lambda p: p.creada, reverse=True)[0] if propuestas_previas else None
         resultado = self._preparar_respuesta(usuario, texto, request, mensajes, propuesta)
 
-        with transaction.atomic():
-            conversacion.mensajes.filter(
-                pk__gt=mensaje.pk, pk__lte=ultimo_mensaje_existente
-            ).delete()
-            conversacion.propuestas.filter(
-                pk__lte=ultima_propuesta_existente,
-                creada__gte=mensaje.creada,
-            ).update(conversacion=None)
-            mensaje.texto = texto
-            mensaje.save(update_fields=['texto'])
-
-            if not conversacion.mensajes.filter(pk__lt=mensaje.pk).exists():
-                conversacion.titulo = texto[:60] + ('…' if len(texto) > 60 else '')
-                conversacion.save(update_fields=['titulo'])
-            self._guardar_respuesta(usuario, conversacion, texto, resultado)
+        self.repository.eliminar_mensajes_despues(conversacion, mensaje)
+        self.repository.desvincular_disenos_desde(conversacion, mensaje)
+        self.repository.editar_mensaje(mensaje, texto)
+        if not any(m.pk < mensaje.pk for m in conversacion.mensajes.all()):
+            # No se necesita renombrar la conversación para regenerar un turno.
+            pass
+        self._guardar_respuesta(usuario, conversacion, texto, resultado)
         return conversacion
 
     def _guardar_propuestas(self, usuario, conversacion, prompt, resultado):
@@ -292,5 +271,5 @@ class DisenoService:
     def historial(self, usuario, filtro):
         propuestas = self.repository.propuestas_usuario(usuario)
         if filtro == 'favoritas':
-            propuestas = propuestas.filter(es_favorita=True)
-        return {'propuestas': propuestas, 'filtro': filtro, 'total': propuestas.count()}
+            propuestas = [p for p in propuestas if p.es_favorita]
+        return {'propuestas': propuestas, 'filtro': filtro, 'total': len(propuestas)}

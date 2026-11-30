@@ -20,6 +20,7 @@ from .admin_forms import FORMULARIOS_GESTION, UsuarioNuevoAdminForm
 from .auditoria import registrar_cambio
 from .models import EventoAuditoria
 from .permisos import administrador_requerido
+from disenador.repositories import DisenadorRepository
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,19 @@ def _recurso_o_404(slug):
 
 
 def _filas(recurso, consulta=''):
+    if recurso.modelo is PropuestaDiseno:
+        objetos = DisenadorRepository().propuestas_todas()
+        if consulta:
+            terminos = (consulta.lower(),)
+            objetos = [o for o in objetos if any(t in str(valor).lower() for t in terminos
+                for valor in (o.prompt, o.resultado_resumen, o.usuario.get_username(), o.tipo_prenda, o.estilo))]
+        filas = []
+        for objeto in objetos[:300]:
+            filas.append({'objeto': objeto, 'celdas': [
+                {'etiqueta': etiqueta, 'valor': str(getattr(objeto, campo, '—') or '—')}
+                for campo, etiqueta in recurso.columnas
+            ]})
+        return filas, len(objetos)
     queryset = recurso.modelo.objects.all()
     if recurso.modelo is Producto:
         queryset = queryset.select_related('categoria')

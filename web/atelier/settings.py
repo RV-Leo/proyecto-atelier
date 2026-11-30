@@ -74,15 +74,27 @@ TEMPLATES = [
 WSGI_APPLICATION = 'atelier.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-# SQLite se mantiene como base de datos de desarrollo según el README.
-
+# SQLite remains available as a one-time source for importing existing local
+# records. Set ATELIER_USE_SUPABASE_DATABASE=1 to serve the web from Supabase.
+_sqlite_database = {
+    'ENGINE': 'django.db.backends.sqlite3',
+    'NAME': BASE_DIR / 'db.sqlite3',
+}
+_supabase_database = {
+    'ENGINE': 'django.db.backends.postgresql',
+    'NAME': os.environ.get('SUPABASE_DB_NAME', 'postgres'),
+    'USER': os.environ.get('SUPABASE_DB_USER', 'postgres.nyhnchmjptviwvdxgror'),
+    'PASSWORD': os.environ.get('SUPABASE_DB_PASSWORD', ''),
+    'HOST': os.environ.get('SUPABASE_DB_HOST', 'aws-0-sa-east-1.pooler.supabase.com'),
+    'PORT': os.environ.get('SUPABASE_DB_PORT', '5432'),
+    'OPTIONS': {'sslmode': 'require', 'connect_timeout': 10},
+    'CONN_MAX_AGE': 0,
+}
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': _supabase_database if os.environ.get('ATELIER_USE_SUPABASE_DATABASE') == '1'
+    else _sqlite_database,
+    'local_sqlite': _sqlite_database,
+    'supabase': _supabase_database,
 }
 
 
@@ -167,3 +179,10 @@ AI_BACKEND_USER = os.environ.get('ATELIER_BACKEND_USER', 'atelier')
 AI_BACKEND_PASSWORD = os.environ.get('ATELIER_BACKEND_PASSWORD', 'atelier-dev')
 AI_BACKEND_TIMEOUT = int(os.environ.get('ATELIER_BACKEND_TIMEOUT', '90'))
 AI_BACKEND_IMAGE_TIMEOUT = int(os.environ.get('ATELIER_BACKEND_IMAGE_TIMEOUT', '240'))
+
+# API de negocio del backend Spring. La web llama este servicio desde Django;
+# sus credenciales nunca se envían al navegador.
+API_BASE_URL = AI_BACKEND_URL.rstrip('/') + '/api/v1'
+API_USER = AI_BACKEND_USER
+API_PASSWORD = AI_BACKEND_PASSWORD
+API_TIMEOUT = AI_BACKEND_TIMEOUT

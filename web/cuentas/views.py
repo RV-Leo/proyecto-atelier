@@ -90,12 +90,12 @@ def perfil(request):
     """Perfil del usuario con colecciones, favoritos, propuestas y preferencias."""
     datos = servicio_cuentas.datos_perfil(request.user)
     perfil = datos['perfil']
-    formulario = PerfilForm(
-        request.POST or None, request.FILES or None, instance=perfil
-    )
+    campos = ('nombre_artistico', 'bio', 'ciudad', 'preferencias', 'acepta_comunicaciones')
+    inicial = {campo: getattr(perfil, campo, '') for campo in campos}
+    formulario = PerfilForm(request.POST or None, request.FILES or None, initial=inicial)
 
     if request.method == 'POST' and formulario.is_valid():
-        formulario.save()
+        servicio_cuentas.guardar_perfil(request.user, formulario)
         messages.success(request, 'Tu perfil se actualizó correctamente.')
         return redirect('cuentas:perfil')
 

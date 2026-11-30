@@ -8,6 +8,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from catalogo.api_cliente import ApiNoDisponible
 from .ia_gateway import PuenteIAError
 from .services import DisenoService
 
@@ -54,7 +55,7 @@ def conversar(request):
         conversacion = servicio_diseno.procesar_turno(
             request.user, texto, request, conversacion_id=conversacion_id, modo=modo
         )
-    except PuenteIAError as error:
+    except (PuenteIAError, ApiNoDisponible) as error:
         messages.error(request, str(error))
         destino = reverse('disenador:asistente')
         if conversacion_id:
@@ -81,7 +82,7 @@ def editar_mensaje(request, pk):
         mensaje = servicio_diseno.repository.mensaje_usuario(request.user, pk)
         conversacion_id = mensaje.conversacion_id
         conversacion = servicio_diseno.editar_mensaje(request.user, pk, texto, request)
-    except PuenteIAError as error:
+    except (PuenteIAError, ApiNoDisponible) as error:
         messages.error(request, str(error))
         conversacion = servicio_diseno.repository.conversacion_usuario(
             request.user, conversacion_id
