@@ -11,12 +11,12 @@ import kotlinx.coroutines.flow.asStateFlow
  * 2. Descomenta las llamadas a FirebaseAuth.getInstance() y FirebaseFirestore.getInstance()
  */
 data class UsuarioFirebase(
-    val uid: String = "usr_atelier_789",
-    val nombre: String = "Cliente VIP Atelier",
-    val email: String = "cliente@atelier.pe",
-    val nivelVip: String = "Oro",
-    val puntos: Int = 850,
-    val sesionIniciada: Boolean = true
+    val uid: String = "",
+    val nombre: String = "",
+    val email: String = "",
+    val nivelVip: String = "",
+    val puntos: Int = 0,
+    val sesionIniciada: Boolean = false
 )
 
 interface RepositorioAutenticacion {
@@ -28,19 +28,15 @@ interface RepositorioAutenticacion {
 
 class RepositorioAutenticacionImpl : RepositorioAutenticacion {
 
-    private val _usuarioActual = MutableStateFlow<UsuarioFirebase?>(UsuarioFirebase())
+    private val _usuarioActual = MutableStateFlow<UsuarioFirebase?>(null)
     override val usuarioActual: StateFlow<UsuarioFirebase?> = _usuarioActual.asStateFlow()
 
     override suspend fun iniciarSesion(email: String, clave: String): Result<Boolean> {
-        // TODO Firebase: FirebaseAuth.getInstance().signInWithEmailAndPassword(email, clave)
-        _usuarioActual.value = UsuarioFirebase(email = email)
-        return Result.success(true)
+        return Result.failure(IllegalStateException("La autenticación todavía no está conectada a Supabase."))
     }
 
     override suspend fun registrarUsuario(nombre: String, email: String, clave: String): Result<Boolean> {
-        // TODO Firebase: FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, clave)
-        _usuarioActual.value = UsuarioFirebase(nombre = nombre, email = email)
-        return Result.success(true)
+        return Result.failure(IllegalStateException("El registro todavía no está conectado a Supabase."))
     }
 
     override suspend fun cerrarSesion() {

@@ -50,17 +50,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
+import com.tecsup.atelier.model.Producto
 import com.tecsup.atelier.ui.components.ImagenPrendaFashion
-import com.tecsup.atelier.ui.modelo.DatosFake
-import com.tecsup.atelier.ui.modelo.Producto
 import com.tecsup.atelier.ui.theme.AtelierTheme
+import com.tecsup.atelier.viewmodel.DetalleProductoViewModel
 
 @Composable
 fun DetalleProductoScreen(
     producto: Producto,
     viewModel: DetalleProductoViewModel = viewModel(),
     alVolver: () -> Unit = {},
-    alAgregarAlCarrito: (Producto, String, Int) -> Unit = { _, _, _ -> }
+    alAgregarAlCarrito: () -> Unit = {}
 ) {
     LaunchedEffect(producto) {
         viewModel.inicializarProducto(producto)
@@ -549,7 +549,7 @@ fun DetalleProductoScreen(
                 Button(
                     onClick = {
                         viewModel.agregarAlCarrito {
-                            alAgregarAlCarrito(producto, uiState.tallaSeleccionada, uiState.cantidad)
+                            alAgregarAlCarrito()
                         }
                     },
                     shape = RoundedCornerShape(16.dp),
@@ -639,12 +639,3 @@ private fun SeccionAcordeonDetalle(
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-fun DetalleProductoScreenPreview() {
-    AtelierTheme {
-        DetalleProductoScreen(
-            producto = DatosFake.productos.first()
-        )
-    }
-}

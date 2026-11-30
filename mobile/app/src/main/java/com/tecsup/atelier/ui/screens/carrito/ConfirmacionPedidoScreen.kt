@@ -44,7 +44,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.R
+import com.tecsup.atelier.model.ItemCarrito
 import com.tecsup.atelier.ui.modelo.CarritoManager
+import com.tecsup.atelier.ui.modelo.PedidosManager
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
 @Composable
@@ -54,6 +56,7 @@ fun ConfirmacionPedidoScreen(
 ) {
     var metodoPagoSeleccionado by remember { mutableStateOf("Tarjeta") }
     var pedidoExitoso by remember { mutableStateOf(false) }
+    var idPedidoCreado by remember { mutableStateOf<String?>(null) }
 
     val subtotal = CarritoManager.obtenerSubtotal()
     val envio = CarritoManager.obtenerEnvio()
@@ -85,7 +88,7 @@ fun ConfirmacionPedidoScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = "¡Pedido #AT-9102 Confirmado! 🎉",
+                    text = "¡Pedido ${idPedidoCreado.orEmpty()} recibido! 🎉",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -94,7 +97,7 @@ fun ConfirmacionPedidoScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Hemos recibido tu orden de compra. Estaremos preparando tus prendas con el más alto estándar de calidad Atelier.",
+                    text = "Tu pedido se agregó a Mis Pedidos. El pago se coordina por separado.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 22.sp
@@ -180,9 +183,8 @@ fun ConfirmacionPedidoScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Casa (Principal)", fontWeight = FontWeight.Bold)
-                            Text("Av. Principal 123, Dpto 401, Miraflores, Lima", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Contacto: +51 987 654 321", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Dirección no seleccionada", fontWeight = FontWeight.Bold)
+                            Text("Agrega una dirección en tu perfil para continuar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("Cambiar", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
@@ -203,7 +205,7 @@ fun ConfirmacionPedidoScreen(
                     Column(modifier = Modifier.padding(12.dp)) {
                         OpcionPagoRow(
                             titulo = "Tarjeta Visa / Mastercard",
-                            subtitulo = "**** **** **** 4821",
+                            subtitulo = "Selecciona tu método de pago",
                             seleccionado = metodoPagoSeleccionado == "Tarjeta",
                             alSeleccionar = { metodoPagoSeleccionado = "Tarjeta" }
                         )
@@ -271,8 +273,15 @@ fun ConfirmacionPedidoScreen(
                 Box(modifier = Modifier.padding(20.dp)) {
                     Button(
                         onClick = {
-                            CarritoManager.limpiarCarrito()
-                            pedidoExitoso = true
+                            val pedido = PedidosManager.crearDesdeCarrito(
+                                items = CarritoManager.items.value,
+                                total = total
+                            )
+                            if (pedido != null) {
+                                idPedidoCreado = pedido.id
+                                CarritoManager.limpiarCarrito()
+                                pedidoExitoso = true
+                            }
                         },
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -281,7 +290,7 @@ fun ConfirmacionPedidoScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Confirmar y Pagar S/ ${"%.2f".format(total)} →", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
+                        Text("Registrar pedido · S/ ${"%.2f".format(total)} →", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
                     }
                 }
             }

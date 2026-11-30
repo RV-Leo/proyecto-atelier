@@ -32,16 +32,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.tecsup.atelier.ui.components.ImagenPrendaFashion
-import com.tecsup.atelier.ui.modelo.DatosFake
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
 @Composable
 fun LoginScreen(
     alIniciarSesionExitoso: () -> Unit = {}
 ) {
-    val productoPortada = DatosFake.productos.first()
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -96,10 +92,15 @@ fun LoginScreen(
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color(0xFF222226))
             ) {
-                ImagenPrendaFashion(
-                    producto = productoPortada,
-                    modifier = Modifier.fillMaxSize()
-                )
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Atelier\nModa peruana",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 // Sello de Garantía Algodón Pima
                 Surface(

@@ -47,35 +47,10 @@ data class EventoRastreo(
 
 @Composable
 fun RastrearPedidoScreen(
-    idPedido: String = "#AT-8492",
+    idPedido: String = "",
     alVolver: () -> Unit = {}
 ) {
-    val eventos = listOf(
-        EventoRastreo(
-            hora = "02:30 PM",
-            titulo = "Repartidor en ruta hacia tu dirección",
-            descripcion = "Carlos Mendoza se encuentra a 10 min de Av. Principal 123.",
-            completado = true
-        ),
-        EventoRastreo(
-            hora = "11:15 AM",
-            titulo = "Salida del Centro de Distribución Atelier",
-            descripcion = "El paquete fue despachado desde nuestro almacén principal.",
-            completado = true
-        ),
-        EventoRastreo(
-            hora = "09:00 AM",
-            titulo = "Empaquetado & Control de Calidad",
-            descripcion = "Verificación de prendas textiles terminada.",
-            completado = true
-        ),
-        EventoRastreo(
-            hora = "Ayer",
-            titulo = "Pedido Confirmado",
-            descripcion = "Pago verificado e ingresado al sistema.",
-            completado = true
-        )
-    )
+    val eventos = emptyList<EventoRastreo>()
 
     Column(
         modifier = Modifier
@@ -133,7 +108,7 @@ fun RastrearPedidoScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "📍 RUTA EN TIEMPO REAL",
+                        text = "📍 ESTADO DEL ENVÍO",
                         color = Color(0xFFC68A4C),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -141,14 +116,14 @@ fun RastrearPedidoScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Tiempo Estimado: 10 mins",
+                text = "Seguimiento pendiente",
                         color = Color.White,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Destino: Av. Principal 123, Lima",
+                text = "Aún no hay información de envío para este pedido.",
                         color = Color.White.copy(alpha = 0.8f),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -157,55 +132,6 @@ fun RastrearPedidoScreen(
         }
 
         Spacer(modifier = Modifier.height(20.dp))
-
-        // Tarjeta del Repartidor
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(50.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("CM", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column {
-                        Text("Carlos Mendoza", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                        Text("Repartidor Atelier 🚚", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Moto Honda Blanc/Azul", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-
-                Button(
-                    onClick = { },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text("Llamar 📞", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -225,6 +151,13 @@ fun RastrearPedidoScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
+                if (eventos.isEmpty()) {
+                    Text(
+                        "No hay movimientos de rastreo registrados.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
                 eventos.forEachIndexed { idx, ev ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),

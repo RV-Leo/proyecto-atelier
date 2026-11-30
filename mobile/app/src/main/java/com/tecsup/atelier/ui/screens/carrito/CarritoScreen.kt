@@ -44,8 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
-import com.tecsup.atelier.ui.modelo.ItemCarrito
+import com.tecsup.atelier.model.ItemCarrito
 import com.tecsup.atelier.ui.theme.AtelierTheme
+import com.tecsup.atelier.viewmodel.CarritoViewModel
 
 @Composable
 fun CarritoScreen(
@@ -172,7 +173,7 @@ fun CarritoScreen(
                                     OutlinedTextField(
                                         value = uiState.codigoCupon,
                                         onValueChange = viewModel::actualizarCodigoCupon,
-                                        placeholder = { Text("Cupón (Ej: ATELIER20, VIP50)", fontSize = 12.sp) },
+                                        placeholder = { Text("Código de cupón", fontSize = 12.sp) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         colors = OutlinedTextFieldDefaults.colors(

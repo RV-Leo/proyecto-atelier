@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -46,19 +44,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.R
+import com.tecsup.atelier.model.Categoria
+import com.tecsup.atelier.model.Producto
 import com.tecsup.atelier.ui.components.ImagenPrendaFashion
 import com.tecsup.atelier.ui.modelo.CarritoManager
-import com.tecsup.atelier.ui.modelo.Categoria
-import com.tecsup.atelier.ui.modelo.DatosFake
-import com.tecsup.atelier.ui.modelo.Producto
 import com.tecsup.atelier.ui.theme.AtelierTheme
+import com.tecsup.atelier.viewmodel.HomeViewModel
 
 @Composable
 fun HomeScreen(
@@ -66,6 +63,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(),
     alSeleccionarProducto: (Producto) -> Unit = {},
     alAbrirCarrito: () -> Unit = {},
+    alAbrirPerfil: () -> Unit = {},
     alAbrirIaAssistant: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -91,7 +89,8 @@ fun HomeScreen(
             // 1. Encabezado de Marca Limpio y Ordenado
             item(span = { GridItemSpan(2) }) {
                 EncabezadoAtelierHeader(
-                    alAbrirCarrito = alAbrirCarrito
+                    alAbrirCarrito = alAbrirCarrito,
+                    alAbrirPerfil = alAbrirPerfil
                 )
             }
 
@@ -103,11 +102,11 @@ fun HomeScreen(
                 )
             }
 
-            // 3. Portada de Campaña Editorial Atelier
-            item(span = { GridItemSpan(2) }) {
-                PortadaCampanaAtelier(
-                    alExplorarColeccion = { }
-                )
+            // La portada usa una prenda real del catálogo, si ya cargó.
+            uiState.productos.firstOrNull()?.let { productoPortada ->
+                item(span = { GridItemSpan(2) }) {
+                    PortadaCampanaAtelier(producto = productoPortada, alExplorarColeccion = { })
+                }
             }
 
             // 4. Acción Secundaria: Atelier AI Stylist
@@ -167,7 +166,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (uiState.idCategoriaSeleccionada == "all") "Novedades & Destacados" else uiState.idCategoriaSeleccionada.replaceFirstChar { it.uppercase() },
+                        text = if (uiState.idCategoriaSeleccionada == "all") "Catálogo Atelier" else uiState.idCategoriaSeleccionada.replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
@@ -198,7 +197,12 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No se encontraron prendas para esta búsqueda.",
+                            text = when {
+                                uiState.cargando -> "Cargando catálogo…"
+                                uiState.errorCatalogo != null -> "No se pudo cargar el catálogo de Supabase. ${uiState.errorCatalogo}"
+                                uiState.productos.isEmpty() -> "No hay productos disponibles en Supabase."
+                                else -> "No se encontraron prendas para esta búsqueda."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -217,16 +221,6 @@ fun HomeScreen(
                 }
             }
 
-            // 8. Módulo "Completa el Look" / Outfit Sugerido
-            item(span = { GridItemSpan(2) }) {
-                ModuloCompletaElLook(
-                    alVerOutfit = {
-                        val outfitItem = DatosFake.productos.firstOrNull()
-                        if (outfitItem != null) alSeleccionarProducto(outfitItem)
-                    }
-                )
-            }
-
             item(span = { GridItemSpan(2) }) {
                 Spacer(modifier = Modifier.height(75.dp))
             }
@@ -243,7 +237,8 @@ fun HomeScreen(
 
 @Composable
 private fun EncabezadoAtelierHeader(
-    alAbrirCarrito: () -> Unit
+    alAbrirCarrito: () -> Unit,
+    alAbrirPerfil: () -> Unit
 ) {
     val itemsCarrito by CarritoManager.items.collectAsState()
     val cantidadTotal = itemsCarrito.sumOf { it.cantidad }
@@ -253,23 +248,13 @@ private fun EncabezadoAtelierHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            Text(
-                text = "ATELIER",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 3.sp,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = "MODA PERUANA • PIMA & DENIM",
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.secondary,
-                letterSpacing = 1.2.sp
-            )
-        }
+        Text(
+            text = "ATELIER",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 3.sp,
+            color = MaterialTheme.colorScheme.onBackground
+        )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -317,7 +302,9 @@ private fun EncabezadoAtelierHeader(
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(42.dp)
+                modifier = Modifier
+                    .size(42.dp)
+                    .clickable(onClick = alAbrirPerfil)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
@@ -398,6 +385,7 @@ private fun BarraBusquedaConFiltro(
 
 @Composable
 private fun PortadaCampanaAtelier(
+    producto: Producto,
     alExplorarColeccion: () -> Unit
 ) {
     Card(
@@ -411,66 +399,79 @@ private fun PortadaCampanaAtelier(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(Color(0xFF141416), Color(0xFF27272A), Color(0xFF1E293B))
-                    )
-                )
-                .padding(20.dp)
+                .background(Brush.horizontalGradient(
+                    colors = listOf(Color(0xFF171719), Color(0xFF25252A), Color(0xFF31445A))
+                ))
+                .padding(start = 18.dp, top = 18.dp, end = 12.dp, bottom = 18.dp)
         ) {
-            Column {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondary,
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Text(
-                        text = "COLECCIÓN ATELIER 2026",
-                        color = MaterialTheme.colorScheme.onSecondary,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.2.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = "Algodón Pima & Denim Sastre",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = "Confección peruana de fibra extralarga. Suavidad y ajuste anatómico.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.82f),
-                    lineHeight = 16.sp
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    modifier = Modifier.clickable(onClick = alExplorarColeccion)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondary,
+                        shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
-                            text = "Explorar Colección",
-                            color = Color(0xFF141416),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            text = "HECHO EN PERÚ · 2026",
+                            color = MaterialTheme.colorScheme.onSecondary,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.1.sp,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "»", color = Color(0xFF141416), fontWeight = FontWeight.Bold)
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "La fibra peruana, hecha para ti.",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        lineHeight = 27.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(5.dp))
+
+                    Text(
+                        text = "Algodón Pima y denim con carácter.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.78f),
+                        lineHeight = 16.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFC5A059),
+                        modifier = Modifier.clickable(onClick = alExplorarColeccion)
+                    ) {
+                        Text(
+                            text = "Descubrir colección  →",
+                            color = Color(0xFF171719),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Box(modifier = Modifier.width(118.dp).height(174.dp)) {
+                    ImagenPrendaFashion(
+                        producto = producto,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Text(
+                        text = "ATELIER\nPERÚ",
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.4.sp,
+                        lineHeight = 11.sp,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                    )
                 }
             }
         }
@@ -566,11 +567,11 @@ private fun TarjetaProductoAtelier(
     alHacerClic: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = alHacerClic)
@@ -580,11 +581,12 @@ private fun TarjetaProductoAtelier(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(165.dp)
+                    .height(150.dp)
             ) {
                 ImagenPrendaFashion(
                     producto = producto,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    mostrarEtiqueta = false
                 )
 
                 // Botón de Favorito
@@ -592,7 +594,7 @@ private fun TarjetaProductoAtelier(
                     shape = CircleShape,
                     color = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier
-                        .align(Alignment.TopStart)
+                        .align(Alignment.TopEnd)
                         .padding(10.dp)
                         .size(32.dp)
                         .clickable(onClick = alAlternarFavorito)
@@ -607,64 +609,28 @@ private fun TarjetaProductoAtelier(
                     }
                 }
 
-                if (producto.esNuevo) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondary,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp)
-                    ) {
-                        Text(
-                            text = "NUEVO",
-                            color = MaterialTheme.colorScheme.onSecondary,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
             }
 
-            Column(modifier = Modifier.padding(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = producto.nombreCategoria.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = "★ ${producto.calificacion}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp)) {
+                Text(
+                    text = producto.nombreCategoria,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
                 Text(
                     text = producto.nombre,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     minLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 3.dp)
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -677,27 +643,17 @@ private fun TarjetaProductoAtelier(
                     Column {
                         Text(
                             text = "S/ ${"%.2f".format(producto.precio)}",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-
-                        producto.precioOriginal?.let { orig ->
-                            Text(
-                                text = "S/ ${"%.2f".format(orig)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                textDecoration = TextDecoration.LineThrough,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 10.sp
-                            )
-                        }
                     }
 
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clickable(onClick = alAgregarAlCarrito)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -709,99 +665,6 @@ private fun TarjetaProductoAtelier(
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-/**
- * 8. Módulo Editorial "Completa el Look".
- */
-@Composable
-private fun ModuloCompletaElLook(
-    alVerOutfit: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "COMPLETA EL LOOK ✨",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary,
-                    letterSpacing = 1.sp
-                )
-
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "98% Match",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "Outfit Pima Minimalist + Jean Tailored Slim",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "Combinación recomendada por estilistas para un estilo casual y sofisticado.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Precio del Set",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "S/ 229.80",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Button(
-                    onClick = alVerOutfit,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Text("Ver Outfit Completo →", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
