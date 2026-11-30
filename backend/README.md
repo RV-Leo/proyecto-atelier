@@ -1,205 +1,68 @@
-# proyecto-atelier — Backend
+# Backend ATELIER
 
-## Rama actual: `feature/backend-api-inventario`
+Spring Boot es la API y capa de persistencia para el catálogo, inventario, tendencias, datos privados de la web y el puente de IA. Se conecta a Supabase PostgreSQL con JDBC y Flyway. La web Django consume la API y conserva autenticación, usuarios, sesiones, permisos e interfaz.
 
-El historial local tiene 5 commits:
+## Arranque en Windows
 
-1. **`51bf3f0`** — backend: API REST inicial con Spring Boot, seguridad y PostgreSQL
-2. **`8c064a9`** — backend: esquema de base de datos con Flyway (7 tablas, 3 módulos)
-3. **`1f26a8a`** — backend: API REST de inventario, prendas, viabilidad y tendencias
-4. **`5051a51`** — backend: puente de IA para diseño y narración de viabilidad
-5. **`014a7a0`** — backend: paginación, filtros y slug para que la web consuma la API
+Se requiere Java 21. Desde la raíz del repositorio, ejecuta en PowerShell:
 
----
-
-## 1. ¿Qué hay este commit?
-
-### API REST + Puente de IA
-
-El backend cumple los dos roles que pide el README:
-
-- **API REST**: CRUD materiales, prendas, viabilidad, tendencias, diseño.
-- **Puente de IA**: usa Gemini para conversaciones y Pollinations para crear y editar imágenes. La API **decide** stock y viabilidad determinísticamente; Gemini solo **narra**.
-
-#### Endpoints principales (base `/api/v1`)
-
-| Recurso | Métodos | Notas |
-|---|---|---|
-| `materiales` | GET/POST/PUT/DELETE | Filtros: `q`, `estado`, `activo`. Paginación opcional |
-| `prendas` | GET/POST + `/materiales` | Slug nuevo (`/prendas/slug/{slug}`) |
-| `viabilidad/{prendaId}` | POST | Stock real vs. ficha técnica. `viable: false` es 200, no error |
-| `tendencias` | GET/POST + `/region/{region}` | Paginación opcional |
-| `ia/chat` | POST | Chat con contexto opcional del catálogo |
-| `ia/images/edits` | POST | Edita una imagen existente con una instrucción nueva |
-| `diseno/prompt` | GET | `fuente: MODELO` o `PLANTILLA` |
-| `diseno/propuestas` | POST|GET | 503 si la IA no está |
-| `diseno/propuestas/{id}/seleccion` | PUT | Marca la elegida |
-
-#### Puente de IA (detalle)
-
-- `ClienteIa` → `ClienteGemini` para texto y `ClienteImagenPollinations` para imágenes; `ClienteIaCompuesto` separa ambas rutas.
-- `ClienteGemini` usa Gemini Interactions y su propia clave `GEMINI_API_KEY`.
-- `ClienteImagenPollinations` usa `POST /v1/images/generations` y `POST /v1/images/edits` con `POLLINATIONS_API_KEY`.
-- Las credenciales de Gemini y Pollinations nunca se envían al proveedor contrario. Las claves locales se mantienen en `application-local.properties`.
-- `GEMINI_MODELO_TEXTO=gemini-3.5-flash-lite` responde el chat y `POLLINATIONS_MODELO_IMAGEN=microsoft/mai-image-2.6-flash` crea o edita imágenes.
-- `GuardadorImagenes` escribe PNG en disco bajo `atelier.ia.directorio-imagenes`, servible en `/imagenes/**` **sin autenticación** (crucial: un `<img>` no puede mandar Basic Auth).
-- `IaNoDisponibleException` → HTTP 503.
-
-#### Skill y agentes del chat
-
-- El skill de dominio está en `src/main/resources/skills/atelier-project.md` y se adjunta a las conversaciones antes de enviarlas al proveedor.
-- `OrquestadorAgentes` aplica una lista de temas permitidos y enruta a especialistas de catálogo, diseño textil, inventario/viabilidad, tendencias y funcionamiento del proyecto.
-- Las consultas fuera del alcance se responden localmente; no se envían a Gemini. El filtro también impide que una pregunta fuera de tema se cuele por el historial de una conversación previa.
-- Los especialistas respetan el contexto proporcionado por la aplicación. No sustituyen consultas a la base de datos ni afirman stock o precios ausentes.
-- Esta integración utiliza el Gemini ya configurado; los nombres de agentes son roles especializados del orquestador, no modelos independientes ni el worker FastAPI simulado de `feature/ai-worker`.
-
-#### Configuración (variables de entorno)
-
-| Variable | Por defecto | Descripción |
-|---|---|---|
-| `POSTGRES_URL` | `jdbc:postgresql://127.0.0.1:5432/atelier` | JDBC URL. Supabase usa `sslmode=require` a mano. |
-| `POSTGRES_USER` | `atelier` | Usuario. |
-| `POSTGRES_PASSWORD` | (vacío) | Contraseña. |
-| `GEMINI_URL` | `https://generativelanguage.googleapis.com/v1beta` | URL de Gemini Interactions. |
-| `GEMINI_API_KEY` | clave privada | Clave Gemini, solo en el backend. |
-| `GEMINI_MODELO_TEXTO` | `gemini-3.5-flash-lite` | Modelo para conversaciones. |
-| `POLLINATIONS_URL` | `https://gen.pollinations.ai/v1` | URL API de imágenes. |
-| `POLLINATIONS_API_KEY` | clave privada | Clave Pollinations, solo en el backend. |
-| `POLLINATIONS_MODELO_IMAGEN` | `microsoft/mai-image-2.6-flash` | Modelo para generar y editar imágenes. |
-| `IA_TIMEOUT_SEGUNDOS` | `120` | Límite de espera. `<= 0` = sin límite. |
-| `IA_DIRECTORIO_IMAGENES` | `imagenes-diseno` | Donde se guardan los PNG. |
-
-Para desarrollo local en otro equipo, copia `src/main/resources/application-local.properties.example` a
-`src/main/resources/application-local.properties` (archivo ignorado por Git), configura
-`GEMINI_API_KEY` y `POLLINATIONS_API_KEY` en el entorno y ejecuta
-`./mvnw spring-boot:run -Dspring-boot.run.profiles=local` desde `backend/`.
-Gemini atiende el chat y Pollinations genera/edita imágenes; ambas claves son
-necesarias para todas las funciones de IA y no se deben commitear.
-
-#### Migraciones (Flyway)
-
-- 5 archivos `V1`..`V5__*.sql` en `src/main/resources/db/migration/`.
-- `spring.jpa.hibernate.ddl-auto=validate`: Hibernate **nunca** altera el esquema.
-- `spring.flyway.schemas=public`: fija el esquema para que coincida local/Supabase.
-- **Regla**: si cambias una entidad, crea una migración nueva. No edites una que ya corrió.
-
-#### Autenticación
-
-- HTTP Basic en **todos** los endpoints, **menos** `/actuator/health` e `/actuator/info`.
-- `/imagenes/**` es **publico** (no hay Basic Auth), porque un `<img>` no puede mandar cabeceras.
-- Usuario por defecto: `atelier`, password: `atelier-dev` (en `application-local.properties`, `.gitignore`).
-
-#### Seguridad
-
-- CSRF deshabilitado, sin sesiones (clientes puros de API).
-- Errores: `400` (validación), `401` (sin auth), `404` (no existe), `409` (unicidad URL tendencia), `503` (servidor IA caído).
-
-#### Tests: 37 en verde
-
-- `ApiFlujoTests` — 9 integración contra PostgreSQL real.
-- `PuenteIaTests` — 7 pruebas del estado sin IA (mock + infra).
-- `ClienteIaHttpTests` — 11 pruebas unitarias del cliente HTTP con `MockRestServiceServer`.
-- `ApiCatalogoTests` — 9 pruebas nuevas de paginación, filtros y slug.
-
----
-
-## 2. Decisión de integración: la web consume la API (Opción A)
-
-### Contexto
-
-Se exploró la rama `origin/web`. El hallazgo central es contundente:
-
-**Django no consume ninguna API hoy.** No hay `serializers.py`, ni `rest_framework`, ni una sola llamada HTTP (`requests`/`httpx` ausentes). Todo se lee de **SQLite por ORM**.
-
-El gap es del **100 %** para todos los endpoints listados en el informe.
-
-### ¿Qué significa "Opción A"?
-
-La decisión tomada es que **Django consuma esta API al 100 %** para todo dato de negocio: materiales, prendas, viabilidad, tendencias y diseño. Django conserva sus propias tablas solo para lo que es suyo (usuarios, sesiones, perfiles y colecciones).
-
-### Lo que el backend cambió para que esto sea posible
-
-| Característica | Qué se hizo |
-|---|---|
-| **Paginación** | `PaginaResponse` con `items`, `pagina`, `tamano`, `total`, `totalPaginas`, `primera`, `ultima`. Sin parámetros = todo en una página. |
-| **Filtros** | `q` (búsqueda libre), `estado` (agotado/bajo/disponible en materiales; estado en prendas), `tipo`, `estilo`. Con `Specification`, no métodos derivados. |
-| **Estado del material** | Nuevo enum `EstadoMaterial` (AGOTADO, BAJO, DISPONIBLE). El cálculo vive en la API, no en Python. |
-| **Slug** | Campo `slug` en `Prenda`, índice único. Generado con `Slug.de` (replica `django.utils.text.slugify`). Endpoint `GET /prendas/slug/{slug}`. |
-| **Migración V5** | Añade `slug` a la tabla `prenda`, con datos de respaldo y índice único. |
-
-### ¿Qué falta todavía para que la web pueda consumirla?
-
-Esta lista depende de la rama `web`, pero aquí están las brechas que ya se empezaron a cubrir en el backend:
-
-| Necesidad en Django | Estado actual |
-|---|---|
-| Listados paginados (`q`, `pagina`, `tamano`) | API ya devuelve `PaginaResponse`. |
-| Filtros de materiales (`q`, `estado`) | API ya los tiene. |
-| Filtros de prendas (`q`, `tipo`, `estilo`) | API ya los tiene. |
-| Detalle por slug (`/catalogo/<slug>/`) | `GET /prendas/slug/{slug}` ya existe. |
-| Estado calculado del material | `EstadoMaterial` en el DTO. |
-| Agregados (`Sum(stock)`) para informes/panel | Pendiente — próxima mejora. |
-
-### Migración necesaria en Django
-
-- Añadir campo `slug` a `Producto` (o al modelo que corresponda).
-- Ajustar `get_absolute_url` para que use slug.
-- Añadir cliente HTTP (`requests`/`httpx`) que consuma los endpoints de esta API.
-- Migrar vistas que hoy leen `Material.objects.all()` etc. a consumir la API.
-
-**Decisión tomada:** se documenta aquí para que el equipo se ponga de acuerdo. Si en el futuro se decide la opción B o C, el backend ya tiene la base y no hay que desaprender nada.
-
----
-
-## 3. Supabase (PostgreSQL gestionado)
-
-El proyecto está preparado para conectar contra Supabase. Los tres parámetros `POSTGRES_URL`/`POSTGRES_USER`/`POSTGRES_PASSWORD` ya están en `application.properties` y son sobreescribibles por variables de entorno.
-
-### Reglas críticas (no romper)
-
-| Regla | Por qué |
-|---|---|
-| **Usar siempre el puerto 5432** | El 6543 (transaction mode) no soporta *prepared statements*, que usa Hibernate. |
-| **Añadir `sslmode=require` a la URL** | El driver JDBC por defecto usa `prefer` y, si SSL falla, **silenciosamente** sigue en texto plano. |
-| **Flyway en session mode o directo** | Migraciones usan *advisory locks*; con 6543 pueden quedarse a medias. |
-| **Las comillas simples importan en `export`** | Sin ellas la shell se traga los `&` de la URL y lanza el comando en segundo plano. |
-
-### Ejemplo de configuración
-
-```bash
-export POSTGRES_URL='jdbc:postgresql://aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require'
-export POSTGRES_USER='postgres.abcdefghijklmnopqrst'
-export POSTGRES_PASSWORD='<tu-password-de-supabase>'
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```powershell
+cd C:\Users\anton\proyecto-atelier\backend
+powershell.exe -ExecutionPolicy Bypass -File .\iniciar_supabase.ps1
 ```
 
-### ¿Qué falta para verificar?
+El script solicita la contraseña de PostgreSQL de Supabase y, opcionalmente, la clave privada actual `sb_secret_…` o la legacy `service_role` para guardar imágenes. Las claves actuales no son JWT y se envían solo en el encabezado `apikey`. Compila e inicia Spring con el perfil `supabase` y deja que Flyway aplique migraciones pendientes. Usa `spring-boot:run` para no depender de reemplazar un JAR que Windows podría mantener abierto. No almacena esos secretos en archivos versionados.
 
-Necesito las credenciales (project ref + región + contraseña) para conectar de verdad y confirmar que Flyway y los 37 tests pasan contra Supabase. Si alguien las tiene, avísame y lo hago.
+Para arrancar a mano, primero define localmente las variables `SPRING_PROFILES_ACTIVE=supabase`, `SUPABASE_DB_PASSWORD` y las credenciales HTTP `API_USER`/`API_PASSWORD`, luego ejecuta `./mvnw.cmd spring-boot:run`. La conexión por defecto usa el Shared Pooler de Supabase en el puerto 5432 con SSL. Las variables `SUPABASE_JDBC_URL` y `SUPABASE_DB_USER` permiten ajustar URL y usuario.
 
----
+## Responsabilidades
 
-## 4. Historial de cambios recientes
+- **Datos de negocio:** productos, categorías, materiales, inventario y tendencias en tablas relacionales.
+- **Datos de la aplicación web:** perfiles, colecciones, favoritos, conversaciones, mensajes, diseños, auditoría y actividad de agentes en `atelier_web_dato` (JSONB).
+- **Migraciones:** Flyway V1–V8 administra el esquema; Hibernate solo valida con `ddl-auto=validate`.
+- **Imágenes generadas:** `GuardadorImagenes` guarda en el bucket público `atelier-media` de Supabase Storage. Requiere `SUPABASE_SERVICE_ROLE_KEY`; si no se configura, la generación no puede guardar imágenes compartidas.
+- **IA:** Gemini se usa para conversaciones y texto; Pollinations para crear y editar imágenes. `GEMINI_API_KEY` y `POLLINATIONS_API_KEY` permanecen solo en Spring.
+- **Agentes:** `OrquestadorAgentes` filtra el tema ATELIER y enruta a especialistas de catálogo, diseño textil, inventario/viabilidad, tendencias y funcionamiento del proyecto. Son roles del mismo backend y proveedor; no son procesos independientes ni el worker experimental de `feature/ai-worker`.
 
-| Commit | Descripción |
+## Endpoints principales
+
+Base `/api/v1` (autenticación HTTP Basic salvo health/info e imágenes):
+
+| Ruta | Uso |
 |---|---|
-| `014a7a0` | Paginación, filtros y slug para que la web consuma la API |
-| `5051a51` | Puente de IA para diseño y narración de viabilidad |
-| `1f26a8a` | API REST de inventario, prendas, viabilidad y tendencias |
-| `8c064a9` | Esquema de base de datos con Flyway (7 tablas, 3 módulos) |
-| `51bf3f0` | API REST inicial con Spring Boot, seguridad y PostgreSQL |
+| `/catalogo/productos`, `/catalogo/categorias` | Gestión del catálogo comercial |
+| `/materiales` | Inventario de materiales |
+| `/tendencias` | Lectura y gestión de tendencias |
+| `/web/{recurso}` | Persistencia de datos privados de la web |
+| `/ia/chat` | Conversación ATELIER |
+| `/prendas/{id}/diseno/propuestas` | Crear y consultar propuestas con imagen |
+| `/ia/images/edits` | Editar una imagen existente |
+| `/actuator/health` | Estado del servicio |
 
----
+La API requiere que Django y Spring tengan los mismos valores de `API_USER` y `API_PASSWORD`. Los valores locales predeterminados son `atelier` y `atelier-dev`; cámbialos fuera del entorno de desarrollo.
 
-## 5. ¿Qué sigue?
+## Variables principales
 
-| Tema | Próximo paso |
+| Variable | Uso |
 |---|---|
-| **Supabase** | Pasar las credenciales y verificar conexión real + tests. |
-| **Alineación modelo Django vs. API** | Decidir si `Producto` de Django se mapea a `Prenda` de la API o se mantiene aparte. |
-| **Endpoints que necesita Django** | Algunos ya están (paginación, filtros, slug); los agregados (`Sum(stock)`) quedan para después. |
-| **Push** | Los 5 commits ya están en la rama remota `feature/backend-api-inventario`. |
+| `SPRING_PROFILES_ACTIVE` | Perfil (`supabase` para base compartida) |
+| `SUPABASE_DB_PASSWORD` | Contraseña PostgreSQL de Supabase |
+| `SUPABASE_JDBC_URL`, `SUPABASE_DB_USER` | URL y usuario opcionales del pooler |
+| `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET`, `SUPABASE_SERVICE_ROLE_KEY` | Imágenes compartidas en Storage |
+| `API_USER`, `API_PASSWORD` | HTTP Basic entre Django y Spring |
+| `GEMINI_API_KEY`, `GEMINI_MODELO_TEXTO` | Conversaciones |
+| `POLLINATIONS_API_KEY`, `POLLINATIONS_MODELO_IMAGEN` | Generación/edición de imágenes |
 
----
+No subas contraseñas ni claves privadas. `application-local.properties` se ignora por Git; `web/.env.example` documenta variables sin valores secretos.
 
-*Última actualización: `014a7a0` — backend: paginación, filtros y slug para que la web consuma la API*
+## Migración de datos y medios
+
+Flyway crea el esquema al iniciar Spring. Luego, al iniciar Django, sus scripts ejecutan `sincronizar_catalogo_supabase`, `migrar_datos_web_api` y `migrar_imagenes_supabase`. Los comandos conservan el origen local y pueden repetirse para completar una migración interrumpida. Para sincronizar medios compartidos, `SUPABASE_SERVICE_ROLE_KEY` debe estar configurada tanto en Spring como en Django.
+
+## Verificación local
+
+```powershell
+.\mvnw.cmd -DskipTests package
+```
+
+La base Supabase real debe estar disponible para comprobar la aplicación completa y aplicar Flyway. No ejecutes pruebas de integración contra una base compartida sin coordinarlo con el equipo.
