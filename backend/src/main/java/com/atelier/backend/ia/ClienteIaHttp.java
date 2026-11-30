@@ -135,9 +135,8 @@ public class ClienteIaHttp implements ClienteIa {
         String instruccion = """
                 Convierte esta idea de prenda en una instrucción en español para un modelo \
                 que genera imágenes de moda. Describe la prenda, el corte, los colores y la \
-                tela. Sé concreto y visual. No agregues marcas ni logos. La imagen debe mostrar \
-                solo la prenda, sin personas ni modelos, en maniquí invisible o plano. Solo \
-                devuelve la instrucción, sin comillas ni explicaciones.
+                tela. Sé concreto y visual. No agregues marcas ni logos. Solo devuelve la \
+                instrucción, sin comillas ni explicaciones.
 
                 Nombre: %s
                 Tipo: %s
