@@ -56,7 +56,8 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(),
     esModoOscuro: Boolean = false,
     alAlternarModoOscuro: (Boolean) -> Unit = {},
-    alAbrirLogin: () -> Unit = {}
+    alAbrirLogin: () -> Unit = {},
+    alAbrirAdmin: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -81,6 +82,10 @@ fun ProfileScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        OutlinedButton(onClick = alAbrirAdmin, modifier = Modifier.fillMaxWidth()) {
+            Text("Administración · Catálogo e informes")
         }
 
         Card(

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.model.Producto
 import com.tecsup.atelier.ui.navigation.Rutas
 import com.tecsup.atelier.ui.screens.auth.LoginScreen
+import com.tecsup.atelier.ui.screens.admin.AdminScreen
 import com.tecsup.atelier.ui.screens.carrito.CarritoScreen
 import com.tecsup.atelier.ui.screens.carrito.ConfirmacionPedidoScreen
 import com.tecsup.atelier.ui.screens.detalle.DetalleProductoScreen
@@ -51,7 +52,8 @@ import com.tecsup.atelier.ui.theme.AtelierTheme
 @Composable
 fun AppNavegacion() {
     var esModoOscuro by rememberSaveable { mutableStateOf(false) }
-    var mostrandoLogin by rememberSaveable { mutableStateOf(false) }
+    var mostrandoLogin by rememberSaveable { mutableStateOf(true) }
+    var mostrandoAdmin by rememberSaveable { mutableStateOf(false) }
     var rutaActual by rememberSaveable { mutableStateOf(Rutas.Inicio.ruta) }
     var productoSeleccionado by remember { mutableStateOf<Producto?>(null) }
     var idPedidoRastreoSeleccionado by remember { mutableStateOf<String?>(null) }
@@ -61,8 +63,13 @@ fun AppNavegacion() {
     AtelierTheme(darkTheme = esModoOscuro) {
         if (mostrandoLogin) {
             LoginScreen(
-                alIniciarSesionExitoso = {
+                alIniciarSesionExitosoAdmin = {
                     mostrandoLogin = false
+                    mostrandoAdmin = true
+                },
+                alIniciarSesionExitosoCliente = {
+                    mostrandoLogin = false
+                    mostrandoAdmin = false
                     rutaActual = Rutas.Inicio.ruta
                 }
             )
@@ -71,7 +78,7 @@ fun AppNavegacion() {
                 modifier = Modifier.fillMaxSize(),
                 bottomBar = {
                     // Ocultar la barra flotante al estar en vista de Detalle, Carrito, Checkout o Rastreo
-                    if (productoSeleccionado == null && idPedidoRastreoSeleccionado == null && !mostrandoCarrito && !mostrandoCheckout) {
+                    if (productoSeleccionado == null && idPedidoRastreoSeleccionado == null && !mostrandoCarrito && !mostrandoCheckout && !mostrandoAdmin) {
                         FlotanteBarraNavegacion(
                             rutaActual = rutaActual,
                             alSeleccionarRuta = { rutaActual = it }
@@ -81,6 +88,13 @@ fun AppNavegacion() {
             ) { innerPadding ->
                 Box(modifier = Modifier.padding(innerPadding)) {
                     when {
+                        mostrandoAdmin -> AdminScreen(
+                            alVolver = {
+                                mostrandoAdmin = false
+                                mostrandoLogin = true
+                            },
+                            autenticadoInicial = true
+                        )
                         mostrandoCheckout -> {
                             ConfirmacionPedidoScreen(
                                 alVolver = { mostrandoCheckout = false },
@@ -140,7 +154,8 @@ fun AppNavegacion() {
                                 Rutas.Perfil.ruta -> ProfileScreen(
                                     esModoOscuro = esModoOscuro,
                                     alAlternarModoOscuro = { esModoOscuro = it },
-                                    alAbrirLogin = { mostrandoLogin = true }
+                                    alAbrirLogin = { mostrandoLogin = true },
+                                    alAbrirAdmin = { mostrandoAdmin = true }
                                 )
                             }
                         }
