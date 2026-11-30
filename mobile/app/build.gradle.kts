@@ -28,7 +28,7 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        buildConfigField("String", "SUPABASE_URL", buildConfigString(localConfig.getProperty("SUPABASE_URL", "")))
+        buildConfigField("String", "SUPABASE_URL", buildConfigString(localConfig.getProperty("SUPABASE_URL", "https://nyhnchmjptviwvdxgror.supabase.co")))
         buildConfigField("String", "ATELIER_API_BASE_URL", buildConfigString(localConfig.getProperty("ATELIER_API_BASE_URL", "http://10.0.2.2:8080/")))
         buildConfigField("String", "ATELIER_API_USER", buildConfigString(localConfig.getProperty("ATELIER_API_USER", "atelier")))
         buildConfigField("String", "ATELIER_API_PASSWORD", buildConfigString(localConfig.getProperty("ATELIER_API_PASSWORD", "atelier-dev")))
