@@ -29,11 +29,11 @@ import coil.compose.AsyncImage
 /** Ilustración editorial local de la prenda; funciona también sin conexión ni fotos remotas. */
 @Composable
 fun ImagenPrendaFashion(
-    producto: Producto,
-    modifier: Modifier = Modifier,
-    varianteIndice: Int = 0,
-    etiquetaFoto: String? = null,
-    mostrarEtiqueta: Boolean = true
+producto: Producto,
+modifier: Modifier = Modifier,
+varianteIndice: Int = 0,
+etiquetaFoto: String? = null,
+mostrarEtiqueta: Boolean = true
 ) {
     val variante = producto.variantesColor.getOrNull(varianteIndice)
     val colorPrenda = Color(variante?.hex ?: producto.colorHex)
@@ -42,27 +42,27 @@ fun ImagenPrendaFashion(
     val tinta = Color(0xFF272522).copy(alpha = 0.22f)
 
     Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFFF3F0EA), fondo, Color(0xFFD9D1C4))
-                )
-            )
+    modifier = modifier
+    .clip(RoundedCornerShape(20.dp))
+    .background(
+    Brush.verticalGradient(
+    listOf(Color(0xFFF3F0EA), fondo, Color(0xFFD9D1C4))
+    )
+    )
     ) {
         // Sutil halo de estudio y base: da profundidad sin competir con el producto.
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             drawCircle(
-                color = Color.White.copy(alpha = 0.55f),
-                radius = w * 0.36f,
-                center = Offset(w * 0.5f, h * 0.43f)
+            color = Color.White.copy(alpha = 0.55f),
+            radius = w * 0.36f,
+            center = Offset(w * 0.5f, h * 0.43f)
             )
             drawOval(
-                color = Color(0xFF8C8376).copy(alpha = 0.18f),
-                topLeft = Offset(w * 0.23f, h * 0.79f),
-                size = Size(w * 0.54f, h * 0.075f)
+            color = Color(0xFF8C8376).copy(alpha = 0.18f),
+            topLeft = Offset(w * 0.23f, h * 0.79f),
+            size = Size(w * 0.54f, h * 0.075f)
             )
 
             val scaleFactor = minOf(w / 180f, h / 180f, 1.15f)
@@ -78,7 +78,7 @@ fun ImagenPrendaFashion(
                 }
                 drawPath(base, color = colorPrenda)
                 drawPath(base, color = Color.Black.copy(alpha = 0.20f),
-                    style = Stroke(width = 2.2f))
+                style = Stroke(width = 2.2f))
 
                 if (garment.contains("pantal")) {
                     val seam = Path().apply {
@@ -109,42 +109,42 @@ fun ImagenPrendaFashion(
 
         producto.imagenUrl?.let { url ->
             AsyncImage(
-                model = url,
-                contentDescription = producto.nombre,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+            model = url,
+            contentDescription = producto.nombre,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
             )
         }
 
         if (mostrarEtiqueta) {
             Surface(
-                color = Color(0xFF171719).copy(alpha = 0.84f),
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+            color = Color(0xFF171719).copy(alpha = 0.84f),
+            shape = RoundedCornerShape(6.dp),
+            modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
             ) {
                 Text(
-                    text = when {
-                        producto.idCategoria.contains("pantal") -> "DENIM PERUANO"
-                        producto.idCategoria.contains("saco") -> "SASTRERÍA"
-                        else -> "ALGODÓN PIMA"
-                    },
-                    color = Color(0xFFE0BE79),
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                text = when {
+                    producto.idCategoria.contains("pantal") -> "DENIM PERUANO"
+                    producto.idCategoria.contains("saco") -> "SASTRERÍA"
+                    else -> "ALGODÓN PIMA"
+                },
+                color = Color(0xFFE0BE79),
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                 )
             }
         }
 
         etiquetaFoto?.let { tag ->
             Surface(
-                color = Color(0xFF171719).copy(alpha = 0.82f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+            color = Color(0xFF171719).copy(alpha = 0.82f),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
             ) {
                 Text(tag, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
             }
         }
     }

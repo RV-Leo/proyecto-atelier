@@ -51,8 +51,8 @@ import com.tecsup.atelier.ui.theme.AtelierTheme
 
 @Composable
 fun ConfirmacionPedidoScreen(
-    alVolver: () -> Unit = {},
-    alCompletarPedido: () -> Unit = {}
+alVolver: () -> Unit = {},
+alCompletarPedido: () -> Unit = {}
 ) {
     var metodoPagoSeleccionado by remember { mutableStateOf("Tarjeta") }
     var pedidoExitoso by remember { mutableStateOf(false) }
@@ -65,54 +65,54 @@ fun ConfirmacionPedidoScreen(
     if (pedidoExitoso) {
         // Vista de Éxito al Confirmar Compra
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
+        modifier = Modifier
+        .fillMaxSize()
+        .background(MaterialTheme.colorScheme.background)
+        .padding(24.dp),
+        contentAlignment = Alignment.Center
         ) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
             ) {
                 Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(80.dp)
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(80.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("✓", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondary)
+                        Text("", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondary)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = "¡Pedido ${idPedidoCreado.orEmpty()} recibido! 🎉",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                text = "¡Pedido ${idPedidoCreado.orEmpty()} recibido! ",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Tu pedido se agregó a Mis Pedidos. El pago se coordina por separado.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 22.sp
+                text = "Tu pedido se agregó a Mis Pedidos. El pago se coordina por separado.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 22.sp
                 )
 
                 Spacer(modifier = Modifier.height(28.dp))
 
                 Button(
-                    onClick = alCompletarPedido,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                onClick = alCompletarPedido,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Ver Mis Pedidos", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
                 }
@@ -121,43 +121,43 @@ fun ConfirmacionPedidoScreen(
     } else {
         // Vista de Checkout / Pago
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+        modifier = Modifier
+        .fillMaxSize()
+        .background(MaterialTheme.colorScheme.background)
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-                    .padding(bottom = 100.dp)
+            modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .padding(bottom = 100.dp)
             ) {
                 // Barra Superior
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.size(42.dp)
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(42.dp)
                     ) {
                         IconButton(onClick = alVolver) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_arrow_back),
-                                contentDescription = "Volver",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp)
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = "Volver",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
                     Text(
-                        text = "Finalizar Compra 💳",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                    text = "Finalizar Compra ",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
                     )
 
                     Spacer(modifier = Modifier.width(42.dp))
@@ -170,17 +170,17 @@ fun ConfirmacionPedidoScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Dirección no seleccionada", fontWeight = FontWeight.Bold)
@@ -197,35 +197,35 @@ fun ConfirmacionPedidoScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         OpcionPagoRow(
-                            titulo = "Tarjeta Visa / Mastercard",
-                            subtitulo = "Selecciona tu método de pago",
-                            seleccionado = metodoPagoSeleccionado == "Tarjeta",
-                            alSeleccionar = { metodoPagoSeleccionado = "Tarjeta" }
+                        titulo = "Tarjeta Visa / Mastercard",
+                        subtitulo = "Selecciona tu método de pago",
+                        seleccionado = metodoPagoSeleccionado == "Tarjeta",
+                        alSeleccionar = { metodoPagoSeleccionado = "Tarjeta" }
                         )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         OpcionPagoRow(
-                            titulo = "Yape / Plin",
-                            subtitulo = "Pago rápido por código QR o celular",
-                            seleccionado = metodoPagoSeleccionado == "Yape",
-                            alSeleccionar = { metodoPagoSeleccionado = "Yape" }
+                        titulo = "Yape / Plin",
+                        subtitulo = "Pago rápido por código QR o celular",
+                        seleccionado = metodoPagoSeleccionado == "Yape",
+                        alSeleccionar = { metodoPagoSeleccionado = "Yape" }
                         )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         OpcionPagoRow(
-                            titulo = "Pago Contraentrega",
-                            subtitulo = "Paga en efectivo al recibir tu pedido",
-                            seleccionado = metodoPagoSeleccionado == "Efectivo",
-                            alSeleccionar = { metodoPagoSeleccionado = "Efectivo" }
+                        titulo = "Pago Contraentrega",
+                        subtitulo = "Paga en efectivo al recibir tu pedido",
+                        seleccionado = metodoPagoSeleccionado == "Efectivo",
+                        alSeleccionar = { metodoPagoSeleccionado = "Efectivo" }
                         )
                     }
                 }
@@ -234,10 +234,10 @@ fun ConfirmacionPedidoScreen(
 
                 // Resumen de Orden
                 Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("Monto Final", fontWeight = FontWeight.Bold)
@@ -264,31 +264,31 @@ fun ConfirmacionPedidoScreen(
 
             // Botón Inferior Fijo Pagar
             Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 16.dp
+            modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 16.dp
             ) {
                 Box(modifier = Modifier.padding(20.dp)) {
                     Button(
-                        onClick = {
-                            val pedido = PedidosManager.crearDesdeCarrito(
-                                items = CarritoManager.items.value,
-                                total = total
-                            )
-                            if (pedido != null) {
-                                idPedidoCreado = pedido.id
-                                CarritoManager.limpiarCarrito()
-                                pedidoExitoso = true
-                            }
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                    onClick = {
+                        val pedido = PedidosManager.crearDesdeCarrito(
+                        items = CarritoManager.items.value,
+                        total = total
+                        )
+                        if (pedido != null) {
+                            idPedidoCreado = pedido.id
+                            CarritoManager.limpiarCarrito()
+                            pedidoExitoso = true
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Registrar pedido · S/ ${"%.2f".format(total)} →", fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
                     }
@@ -300,18 +300,18 @@ fun ConfirmacionPedidoScreen(
 
 @Composable
 private fun OpcionPagoRow(
-    titulo: String,
-    subtitulo: String,
-    seleccionado: Boolean,
-    alSeleccionar: () -> Unit
+titulo: String,
+subtitulo: String,
+seleccionado: Boolean,
+alSeleccionar: () -> Unit
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = alSeleccionar)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    modifier = Modifier
+    .fillMaxWidth()
+    .clickable(onClick = alSeleccionar)
+    .padding(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(titulo, fontWeight = FontWeight.Bold, fontSize = 14.sp)

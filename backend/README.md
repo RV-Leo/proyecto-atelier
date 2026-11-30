@@ -35,11 +35,14 @@ Base `/api/v1` (autenticación HTTP Basic salvo health/info e imágenes):
 | `/tendencias` | Lectura y gestión de tendencias |
 | `/web/{recurso}` | Persistencia de datos privados de la web |
 | `/ia/chat` | Conversación ATELIER |
+| `/ia/images/generations` | Generar bocetos con Pollinations |
 | `/prendas/{id}/diseno/propuestas` | Crear y consultar propuestas con imagen |
 | `/ia/images/edits` | Editar una imagen existente |
 | `/actuator/health` | Estado del servicio |
 
 La API requiere que Django y Spring tengan los mismos valores de `API_USER` y `API_PASSWORD`. Los valores locales predeterminados son `atelier` y `atelier-dev`; cámbialos fuera del entorno de desarrollo.
+
+La app móvil Android de desarrollo apunta por defecto a `http://10.0.2.2:8080/` (backend local en el emulador) y usa esas credenciales de desarrollo. Para un teléfono físico o un backend publicado, configura `ATELIER_API_BASE_URL`, `ATELIER_API_USER` y `ATELIER_API_PASSWORD` en `mobile/local.properties`; usa HTTPS para cualquier compilación distribuida. La app nunca llama directamente a Gemini/Pollinations: ambas claves se leen en Spring desde `GEMINI_API_KEY` y `POLLINATIONS_API_KEY`.
 
 ## Variables principales
 

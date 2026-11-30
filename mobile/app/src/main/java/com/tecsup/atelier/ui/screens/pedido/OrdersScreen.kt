@@ -54,48 +54,48 @@ import com.tecsup.atelier.viewmodel.OrdersViewModel
 
 @Composable
 fun OrdersScreen(
-    modifier: Modifier = Modifier,
-    viewModel: OrdersViewModel = viewModel(),
-    alSeleccionarRastrear: (String) -> Unit = {}
+modifier: Modifier = Modifier,
+viewModel: OrdersViewModel = viewModel(),
+alSeleccionarRastrear: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+    modifier = modifier
+    .fillMaxSize()
+    .background(MaterialTheme.colorScheme.background)
+    .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
                 Text(
-                    text = "Mis Pedidos",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                text = "Mis Pedidos",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Rastrea tus compras textiles y envíos",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = "Rastrea tus compras textiles y envíos",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(42.dp)
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(42.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_orders),
-                        contentDescription = "Pedidos",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
+                    painter = painterResource(R.drawable.ic_orders),
+                    contentDescription = "Pedidos",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -105,47 +105,47 @@ fun OrdersScreen(
 
         // Pestañas de Filtro
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 14.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 14.dp)
         ) {
             items(uiState.filtros) { filtro ->
                 val esActivo = filtro == uiState.filtroSeleccionado
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (esActivo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { viewModel.seleccionarFiltro(filtro) }
+                shape = RoundedCornerShape(20.dp),
+                color = if (esActivo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .clickable { viewModel.seleccionarFiltro(filtro) }
                 ) {
                     Text(
-                        text = filtro,
-                        color = if (esActivo) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                        fontWeight = if (esActivo) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    text = filtro,
+                    color = if (esActivo) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (esActivo) FontWeight.Bold else FontWeight.Medium,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
             }
         }
 
         LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(bottom = 90.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(bottom = 90.dp)
         ) {
             if (uiState.pedidosFiltrados.isEmpty()) {
                 item {
                     Text(
-                        text = "Aún no tienes pedidos. Registra uno desde tu carrito.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)
+                    text = "Aún no tienes pedidos. Registra uno desde tu carrito.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)
                     )
                 }
             } else {
                 items(uiState.pedidosFiltrados, key = { it.id }) { pedido ->
                     TarjetaPedidoPro(
-                        pedido = pedido,
-                        alRastrear = { alSeleccionarRastrear(pedido.id) }
+                    pedido = pedido,
+                    alRastrear = { alSeleccionarRastrear(pedido.id) }
                     )
                 }
             }
@@ -155,48 +155,48 @@ fun OrdersScreen(
 
 @Composable
 private fun TarjetaPedidoPro(
-    pedido: Pedido,
-    alRastrear: () -> Unit
+pedido: Pedido,
+alRastrear: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth()
+    shape = RoundedCornerShape(20.dp),
+    colors = CardDefaults.cardColors(
+    containerColor = MaterialTheme.colorScheme.surface
+    ),
+    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(Color(pedido.colorEstadoHex))
+                    modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(Color(pedido.colorEstadoHex))
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = pedido.id,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                    text = pedido.id,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                     )
                 }
 
                 Surface(
-                    color = Color(pedido.colorEstadoHex).copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(20.dp)
+                color = Color(pedido.colorEstadoHex).copy(alpha = 0.12f),
+                shape = RoundedCornerShape(20.dp)
                 ) {
                     Text(
-                        text = pedido.estado,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(pedido.colorEstadoHex),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    text = pedido.estado,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(pedido.colorEstadoHex),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -204,9 +204,9 @@ private fun TarjetaPedidoPro(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = pedido.fecha,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = pedido.fecha,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -218,20 +218,20 @@ private fun TarjetaPedidoPro(
 
             // Fotografía Real de Prenda Comprada (Sin bloques planos)
             Row(
-                verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = pedido.resumenProductos,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                    text = pedido.resumenProductos,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
                     )
                     Text(
-                        text = "Total: S/ ${"%.2f".format(pedido.total)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                    text = "Total: S/ ${"%.2f".format(pedido.total)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -243,25 +243,25 @@ private fun TarjetaPedidoPro(
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
-                    onClick = { },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
+                onClick = { },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
                 ) {
                     Text("Volver a Comprar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Button(
-                    onClick = alRastrear,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier.weight(1f)
+                onClick = alRastrear,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier.weight(1f)
                 ) {
                     Text("Rastrear", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -278,10 +278,10 @@ private fun BarraProgresoOndeadaEstadoPedido(pasoActual: Int) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(36.dp),
-            contentAlignment = Alignment.Center
+        modifier = Modifier
+        .fillMaxWidth()
+        .height(36.dp),
+        contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxWidth().height(36.dp)) {
                 val width = size.width
@@ -296,46 +296,46 @@ private fun BarraProgresoOndeadaEstadoPedido(pasoActual: Int) {
                         val endX = (i + 1) * stepWidth
                         val waveOffset = if (i % 2 == 0) -14f else 14f
                         cubicTo(
-                            startX + stepWidth / 3f, midY + waveOffset,
-                            endX - stepWidth / 3f, midY - waveOffset,
-                            endX, midY
+                        startX + stepWidth / 3f, midY + waveOffset,
+                        endX - stepWidth / 3f, midY - waveOffset,
+                        endX, midY
                         )
                     }
                 }
 
                 drawPath(
-                    path = path,
-                    color = colorPrimary,
-                    style = Stroke(
-                        width = 3.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-                    )
+                path = path,
+                color = colorPrimary,
+                style = Stroke(
+                width = 3.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                )
                 )
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
             ) {
                 pasos.forEachIndexed { idx, _ ->
                     val completado = (idx + 1) <= pasoActual
                     Surface(
-                        shape = CircleShape,
-                        color = if (completado) colorPrimary else MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(
-                            2.dp,
-                            if (completado) colorPrimary else colorInactivo
-                        ),
-                        modifier = Modifier.size(20.dp)
+                    shape = CircleShape,
+                    color = if (completado) colorPrimary else MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(
+                    2.dp,
+                    if (completado) colorPrimary else colorInactivo
+                    ),
+                    modifier = Modifier.size(20.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (completado) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onPrimary)
+                                modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onPrimary)
                                 )
                             }
                         }
@@ -347,16 +347,16 @@ private fun BarraProgresoOndeadaEstadoPedido(pasoActual: Int) {
         Spacer(modifier = Modifier.height(4.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
         ) {
             pasos.forEachIndexed { idx, paso ->
                 val completado = (idx + 1) <= pasoActual
                 Text(
-                    text = paso,
-                    fontSize = 9.sp,
-                    fontWeight = if (completado) FontWeight.Bold else FontWeight.Medium,
-                    color = if (completado) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                text = paso,
+                fontSize = 9.sp,
+                fontWeight = if (completado) FontWeight.Bold else FontWeight.Medium,
+                color = if (completado) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

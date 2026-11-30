@@ -39,52 +39,52 @@ import com.tecsup.atelier.R
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
 data class EventoRastreo(
-    val hora: String,
-    val titulo: String,
-    val descripcion: String,
-    val completado: Boolean
+val hora: String,
+val titulo: String,
+val descripcion: String,
+val completado: Boolean
 )
 
 @Composable
 fun RastrearPedidoScreen(
-    idPedido: String = "",
-    alVolver: () -> Unit = {}
+idPedido: String = "",
+alVolver: () -> Unit = {}
 ) {
     val eventos = emptyList<EventoRastreo>()
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+    modifier = Modifier
+    .fillMaxSize()
+    .background(MaterialTheme.colorScheme.background)
+    .verticalScroll(rememberScrollState())
+    .padding(16.dp)
     ) {
         // Barra Superior
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(42.dp)
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(42.dp)
             ) {
                 IconButton(onClick = alVolver) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = "Volver",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
+                    painter = painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = "Volver",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
             Text(
-                text = "Seguimiento $idPedido",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+            text = "Seguimiento $idPedido",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
             )
 
             Spacer(modifier = Modifier.width(42.dp))
@@ -94,38 +94,38 @@ fun RastrearPedidoScreen(
 
         // Mapa Simulado Card - Color consistente Midnight Slate
         Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = Color(0xFF1E232A) // Color consistente elegante
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+        containerColor = Color(0xFF1E232A) // Color consistente elegante
+        ),
+        modifier = Modifier
+        .fillMaxWidth()
+        .height(180.dp)
         ) {
             Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "📍 ESTADO DEL ENVÍO",
-                        color = Color(0xFFC68A4C),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                    text = " ESTADO DEL ENVÍO",
+                    color = Color(0xFFC68A4C),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                text = "Seguimiento pendiente",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                    text = "Seguimiento pendiente",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                text = "Aún no hay información de envío para este pedido.",
-                        color = Color.White.copy(alpha = 0.8f),
-                        style = MaterialTheme.typography.bodyMedium
+                    text = "Aún no hay información de envío para este pedido.",
+                    color = Color.White.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -136,46 +136,46 @@ fun RastrearPedidoScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Historial de Rastreo",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 12.dp)
+        text = "Historial de Rastreo",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(bottom = 12.dp)
         )
 
         Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 if (eventos.isEmpty()) {
                     Text(
-                        "No hay movimientos de rastreo registrados.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
+                    "No hay movimientos de rastreo registrados.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
                     )
                 }
                 eventos.forEachIndexed { idx, ev ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(if (ev.completado) Color(0xFFC68A4C) else MaterialTheme.colorScheme.outlineVariant)
+                            modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(if (ev.completado) Color(0xFFC68A4C) else MaterialTheme.colorScheme.outlineVariant)
                             )
                             if (idx < eventos.size - 1) {
                                 Box(
-                                    modifier = Modifier
-                                        .width(2.dp)
-                                        .height(42.dp)
-                                        .background(MaterialTheme.colorScheme.outlineVariant)
+                                modifier = Modifier
+                                .width(2.dp)
+                                .height(42.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
                                 )
                             }
                         }
@@ -184,8 +184,8 @@ fun RastrearPedidoScreen(
 
                         Column {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(ev.titulo, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                                 Text(ev.hora, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

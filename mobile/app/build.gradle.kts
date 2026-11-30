@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.google.services)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -28,6 +29,9 @@ android {
         versionName = "1.0"
 
         buildConfigField("String", "SUPABASE_URL", buildConfigString(localConfig.getProperty("SUPABASE_URL", "")))
+        buildConfigField("String", "ATELIER_API_BASE_URL", buildConfigString(localConfig.getProperty("ATELIER_API_BASE_URL", "http://10.0.2.2:8080/")))
+        buildConfigField("String", "ATELIER_API_USER", buildConfigString(localConfig.getProperty("ATELIER_API_USER", "atelier")))
+        buildConfigField("String", "ATELIER_API_PASSWORD", buildConfigString(localConfig.getProperty("ATELIER_API_PASSWORD", "atelier-dev")))
         buildConfigField(
             "String",
             "SUPABASE_PUBLISHABLE_KEY",
@@ -38,7 +42,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["allowCleartextTraffic"] = "true"
+        }
         release {
+            manifestPlaceholders["allowCleartextTraffic"] = "false"
             optimization {
                 enable = false
             }
@@ -58,6 +66,8 @@ android {
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
     implementation(platform(libs.androidx.compose.bom))
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
@@ -74,7 +84,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("io.github.jan-tennert.supabase:supabase-kt:VERSION")
 
     // Hilt Dependency Injection
     implementation(libs.hilt.android)

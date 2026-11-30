@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.model.Producto
+import com.tecsup.atelier.data.firebase.UsuarioFirebase
+import com.tecsup.atelier.data.repository.AuthRepositoryImpl
 import com.tecsup.atelier.ui.navigation.Rutas
 import com.tecsup.atelier.ui.screens.auth.LoginScreen
 import com.tecsup.atelier.ui.screens.admin.AdminScreen
@@ -48,11 +51,15 @@ import com.tecsup.atelier.ui.screens.pedido.OrdersScreen
 import com.tecsup.atelier.ui.screens.pedido.RastrearPedidoScreen
 import com.tecsup.atelier.ui.screens.perfil.ProfileScreen
 import com.tecsup.atelier.ui.theme.AtelierTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppNavegacion() {
+    val authRepository = remember { AuthRepositoryImpl() }
+    val scope = rememberCoroutineScope()
+    var usuarioAutenticado by remember { mutableStateOf(authRepository.usuarioActual.value) }
     var esModoOscuro by rememberSaveable { mutableStateOf(false) }
-    var mostrandoLogin by rememberSaveable { mutableStateOf(true) }
+    var mostrandoLogin by rememberSaveable { mutableStateOf(usuarioAutenticado == null) }
     var mostrandoAdmin by rememberSaveable { mutableStateOf(false) }
     var rutaActual by rememberSaveable { mutableStateOf(Rutas.Inicio.ruta) }
     var productoSeleccionado by remember { mutableStateOf<Producto?>(null) }
@@ -63,99 +70,102 @@ fun AppNavegacion() {
     AtelierTheme(darkTheme = esModoOscuro) {
         if (mostrandoLogin) {
             LoginScreen(
-                alIniciarSesionExitosoAdmin = {
-                    mostrandoLogin = false
-                    mostrandoAdmin = true
-                },
-                alIniciarSesionExitosoCliente = {
-                    mostrandoLogin = false
-                    mostrandoAdmin = false
-                    rutaActual = Rutas.Inicio.ruta
-                }
+            authRepository = authRepository,
+            alIniciarSesionExitosoCliente = {
+                usuarioAutenticado = authRepository.usuarioActual.value
+                mostrandoLogin = false
+                mostrandoAdmin = false
+                rutaActual = Rutas.Inicio.ruta
+            }
             )
         } else {
             Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                bottomBar = {
-                    // Ocultar la barra flotante al estar en vista de Detalle, Carrito, Checkout o Rastreo
-                    if (productoSeleccionado == null && idPedidoRastreoSeleccionado == null && !mostrandoCarrito && !mostrandoCheckout && !mostrandoAdmin) {
-                        FlotanteBarraNavegacion(
-                            rutaActual = rutaActual,
-                            alSeleccionarRuta = { rutaActual = it }
-                        )
-                    }
+            modifier = Modifier.fillMaxSize(),
+            bottomBar = {
+                // Ocultar la barra flotante al estar en vista de Detalle, Carrito, Checkout o Rastreo
+                if (productoSeleccionado == null && idPedidoRastreoSeleccionado == null && !mostrandoCarrito && !mostrandoCheckout && !mostrandoAdmin) {
+                    FlotanteBarraNavegacion(
+                    rutaActual = rutaActual,
+                    alSeleccionarRuta = { rutaActual = it }
+                    )
                 }
+            }
             ) { innerPadding ->
                 Box(modifier = Modifier.padding(innerPadding)) {
                     when {
                         mostrandoAdmin -> AdminScreen(
-                            alVolver = {
-                                mostrandoAdmin = false
-                                mostrandoLogin = true
-                            },
-                            autenticadoInicial = true
+                        alVolver = {
+                            mostrandoAdmin = false
+                        }
                         )
                         mostrandoCheckout -> {
                             ConfirmacionPedidoScreen(
-                                alVolver = { mostrandoCheckout = false },
-                                alCompletarPedido = {
-                                    mostrandoCheckout = false
-                                    mostrandoCarrito = false
-                                    rutaActual = Rutas.Pedido.ruta
-                                }
+                            alVolver = { mostrandoCheckout = false },
+                            alCompletarPedido = {
+                                mostrandoCheckout = false
+                                mostrandoCarrito = false
+                                rutaActual = Rutas.Pedido.ruta
+                            }
                             )
                         }
                         mostrandoCarrito -> {
                             CarritoScreen(
-                                alVolver = { mostrandoCarrito = false },
-                                alIrAPagar = {
-                                    mostrandoCheckout = true
-                                }
+                            alVolver = { mostrandoCarrito = false },
+                            alIrAPagar = {
+                                mostrandoCheckout = true
+                            }
                             )
                         }
                         productoSeleccionado != null -> {
                             DetalleProductoScreen(
-                                producto = productoSeleccionado!!,
-                                alVolver = { productoSeleccionado = null },
-                                alAgregarAlCarrito = {
-                                    productoSeleccionado = null
-                                    mostrandoCarrito = true
-                                }
+                            producto = productoSeleccionado!!,
+                            alVolver = { productoSeleccionado = null },
+                            alAgregarAlCarrito = {
+                                productoSeleccionado = null
+                                mostrandoCarrito = true
+                            }
                             )
                         }
                         idPedidoRastreoSeleccionado != null -> {
                             RastrearPedidoScreen(
-                                idPedido = idPedidoRastreoSeleccionado!!,
-                                alVolver = { idPedidoRastreoSeleccionado = null }
+                            idPedido = idPedidoRastreoSeleccionado!!,
+                            alVolver = { idPedidoRastreoSeleccionado = null }
                             )
                         }
                         else -> {
                             when (rutaActual) {
                                 Rutas.Inicio.ruta -> HomeScreen(
-                                    alSeleccionarProducto = { producto ->
-                                        productoSeleccionado = producto
-                                    },
-                                    alAbrirCarrito = {
-                                        mostrandoCarrito = true
-                                    },
-                                    alAbrirPerfil = {
-                                        rutaActual = Rutas.Perfil.ruta
-                                    },
-                                    alAbrirIaAssistant = {
-                                        rutaActual = Rutas.IA.ruta
-                                    }
+                                alSeleccionarProducto = { producto ->
+                                    productoSeleccionado = producto
+                                },
+                                alAbrirCarrito = {
+                                    mostrandoCarrito = true
+                                },
+                                alAbrirPerfil = {
+                                    rutaActual = Rutas.Perfil.ruta
+                                },
+                                alAbrirIaAssistant = {
+                                    rutaActual = Rutas.IA.ruta
+                                }
                                 )
                                 Rutas.Pedido.ruta -> OrdersScreen(
-                                    alSeleccionarRastrear = { idPedido ->
-                                        idPedidoRastreoSeleccionado = idPedido
-                                    }
+                                alSeleccionarRastrear = { idPedido ->
+                                    idPedidoRastreoSeleccionado = idPedido
+                                }
                                 )
                                 Rutas.IA.ruta -> AiAssistantScreen()
                                 Rutas.Perfil.ruta -> ProfileScreen(
-                                    esModoOscuro = esModoOscuro,
-                                    alAlternarModoOscuro = { esModoOscuro = it },
-                                    alAbrirLogin = { mostrandoLogin = true },
-                                    alAbrirAdmin = { mostrandoAdmin = true }
+                                esModoOscuro = esModoOscuro,
+                                alAlternarModoOscuro = { esModoOscuro = it },
+                                alAbrirLogin = {
+                                    scope.launch {
+                                        authRepository.cerrarSesion()
+                                        usuarioAutenticado = null
+                                        mostrandoLogin = true
+                                    }
+                                },
+                                alAbrirAdmin = { mostrandoAdmin = true },
+                                usuarioAutenticado = usuarioAutenticado
                                 )
                             }
                         }
@@ -168,79 +178,79 @@ fun AppNavegacion() {
 
 @Composable
 private fun FlotanteBarraNavegacion(
-    rutaActual: String,
-    alSeleccionarRuta: (String) -> Unit
+rutaActual: String,
+alSeleccionarRuta: (String) -> Unit
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
+    modifier = Modifier
+    .fillMaxWidth()
+    .padding(horizontal = 16.dp, vertical = 12.dp),
+    contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = Color(0xFF141416), // Color Negro Obsidiana Consistente Chic
-            contentColor = Color.White,
-            border = BorderStroke(1.dp, Color(0xFF27272A)),
-            shadowElevation = 10.dp,
-            modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(32.dp),
+        color = Color(0xFF141416), // Color Negro Obsidiana Consistente Chic
+        contentColor = Color.White,
+        border = BorderStroke(1.dp, Color(0xFF27272A)),
+        shadowElevation = 10.dp,
+        modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
             ) {
                 Rutas.items().forEach { destino ->
                     val estaSeleccionado = rutaActual == destino.ruta
-                    
+
                     val colorFondoCapsula by animateColorAsState(
-                        targetValue = if (estaSeleccionado) Color.White else Color.Transparent,
-                        label = "colorFondo"
+                    targetValue = if (estaSeleccionado) Color.White else Color.Transparent,
+                    label = "colorFondo"
                     )
-                    
+
                     val colorIconoTexto by animateColorAsState(
-                        targetValue = if (estaSeleccionado) Color(0xFF141416) else Color.White.copy(alpha = 0.7f),
-                        label = "colorContenido"
+                    targetValue = if (estaSeleccionado) Color(0xFF141416) else Color.White.copy(alpha = 0.7f),
+                    label = "colorContenido"
                     )
 
                     val escalaIcono by animateFloatAsState(
-                        targetValue = if (estaSeleccionado) 1.08f else 1.0f,
-                        label = "escala"
+                    targetValue = if (estaSeleccionado) 1.08f else 1.0f,
+                    label = "escala"
                     )
 
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = colorFondoCapsula,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { alSeleccionarRuta(destino.ruta) }
-                            )
+                    shape = RoundedCornerShape(24.dp),
+                    color = colorFondoCapsula,
+                    modifier = Modifier
+                    .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { alSeleccionarRuta(destino.ruta) }
+                    )
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                painter = painterResource(destino.icono),
-                                contentDescription = destino.titulo,
-                                tint = colorIconoTexto,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .scale(escalaIcono)
+                            painter = painterResource(destino.icono),
+                            contentDescription = destino.titulo,
+                            tint = colorIconoTexto,
+                            modifier = Modifier
+                            .size(20.dp)
+                            .scale(escalaIcono)
                             )
-                            
+
                             if (estaSeleccionado) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = destino.titulo,
-                                    color = colorIconoTexto,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                                text = destino.titulo,
+                                color = colorIconoTexto,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
                                 )
                             }
                         }

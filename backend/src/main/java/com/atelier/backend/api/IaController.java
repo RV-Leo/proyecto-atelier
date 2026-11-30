@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.atelier.backend.api.dto.ChatIaRequest;
 import com.atelier.backend.api.dto.ChatIaResponse;
 import com.atelier.backend.api.dto.EditarImagenIaRequest;
+import com.atelier.backend.api.dto.GenerarImagenIaRequest;
+import com.atelier.backend.api.dto.ImagenIaResponse;
 import com.atelier.backend.ia.ClienteIa;
 import com.atelier.backend.ia.ClienteIa.MensajeChat;
 import com.atelier.backend.ia.agentes.OrquestadorAgentes;
@@ -39,6 +41,13 @@ public class IaController {
         var resultado = agentes.conversarConEstado(mensajes, solicitud.contexto());
         return new ChatIaResponse(
                 resultado.respuesta(), resultado.agente(), resultado.estado());
+    }
+
+    @PostMapping("/images/generations")
+    public List<ImagenIaResponse> generarImagen(@Valid @RequestBody GenerarImagenIaRequest solicitud) {
+        return clienteIa.generarImagenes(solicitud.prompt(), solicitud.cantidad()).stream()
+                .map(imagen -> new ImagenIaResponse(imagen.url(), imagen.promptUsado()))
+                .toList();
     }
 
     @PostMapping("/images/edits")

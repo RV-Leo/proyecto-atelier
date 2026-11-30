@@ -1,59 +1,46 @@
 package com.tecsup.atelier.data.network
 
+import com.tecsup.atelier.BuildConfig
 import com.tecsup.atelier.data.remote.api.ServicioApiIa
+import okhttp3.Credentials
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
-/**
- * Cliente Retrofit singleton configurado para consumir servicios de IA.
- * Ingresa tu URL Base y tu API Key en las constantes indicadas abajo.
- */
+/** Cliente móvil del backend Atelier. Las claves de Gemini/Pollinations viven solo en el servidor. */
 object ClienteApiIa {
-
-    // =========================================================================
-    // TODO: INGRESA TU CONFIGURACIÓN DE CONEXIÓN A LA API DE IA AQUÍ
-    // =========================================================================
-    const val URL_BASE_IA = "https://api.tu-servidor-o-nube.com/" // Ej: "https://api.openai.com/" o "https://mi-servidor.com/"
-    const val CLAVE_API_IA = "TU_API_KEY_AQUI"                     // Ej: "sk-proj-123456..." o "Bearer token_dedicado"
-    // =========================================================================
-
     private val interceptorAutenticacion = Interceptor { chain ->
-        val solicitudOriginal = chain.request()
-        val nuevaSolicitud = solicitudOriginal.newBuilder()
-            .header("Content-Type", "application/json")
-            .apply {
-                if (CLAVE_API_IA.isNotBlank() && CLAVE_API_IA != "TU_API_KEY_AQUI") {
-                    header("Authorization", if (CLAVE_API_IA.startsWith("Bearer ")) CLAVE_API_IA else "Bearer $CLAVE_API_IA")
-                }
+        val request = chain.request().newBuilder()
+        .header("Content-Type", "application/json")
+        .apply {
+            if (BuildConfig.ATELIER_API_USER.isNotBlank() && BuildConfig.ATELIER_API_PASSWORD.isNotBlank()) {
+                header(
+                "Authorization",
+                Credentials.basic(BuildConfig.ATELIER_API_USER, BuildConfig.ATELIER_API_PASSWORD)
+                )
             }
-            .build()
-        chain.proceed(nuevaSolicitud)
+        }
+        .build()
+        chain.proceed(request)
     }
 
-    private val interceptorLogging = HttpLoggingInterceptor().apply {
-        level = HttpLoggingInterceptor.Level.BODY
-    }
-
-    private val okHttpClient: OkHttpClient by lazy {
+    private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .addInterceptor(interceptorAutenticacion)
-            .addInterceptor(interceptorLogging)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .build()
+        .addInterceptor(interceptorAutenticacion)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
     }
 
     val servicio: ServicioApiIa by lazy {
         Retrofit.Builder()
-            .baseUrl(URL_BASE_IA)
-            .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(ServicioApiIa::class.java)
+        .baseUrl(BuildConfig.ATELIER_API_BASE_URL)
+        .client(httpClient)
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(ServicioApiIa::class.java)
     }
 }
