@@ -7,7 +7,7 @@ Spring Boot es la API y capa de persistencia para el catálogo, inventario, tend
 Se requiere Java 21. Desde la raíz del repositorio, ejecuta en PowerShell:
 
 ```powershell
-cd C:\Users\anton\proyecto-atelier\backend
+cd backend
 powershell.exe -ExecutionPolicy Bypass -File .\iniciar_supabase.ps1
 ```
 
@@ -15,13 +15,20 @@ El script solicita la contraseña de PostgreSQL de Supabase y, opcionalmente, la
 
 Para arrancar a mano, primero define localmente las variables `SPRING_PROFILES_ACTIVE=supabase`, `SUPABASE_DB_PASSWORD` y las credenciales HTTP `API_USER`/`API_PASSWORD`, luego ejecuta `./mvnw.cmd spring-boot:run`. La conexión por defecto usa el Shared Pooler de Supabase en el puerto 5432 con SSL. Las variables `SUPABASE_JDBC_URL` y `SUPABASE_DB_USER` permiten ajustar URL y usuario.
 
+Para desarrollo sin Supabase, el perfil `local` usa PostgreSQL en `jdbc:postgresql://127.0.0.1:5432/atelier`:
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local
+```
+
 ## Responsabilidades
 
 - **Datos de negocio:** productos, categorías, materiales, inventario y tendencias en tablas relacionales.
 - **Datos de la aplicación web:** perfiles, colecciones, favoritos, conversaciones, mensajes, diseños, auditoría y actividad de agentes en `atelier_web_dato` (JSONB).
 - **Migraciones:** Flyway V1–V8 administra el esquema; Hibernate solo valida con `ddl-auto=validate`.
 - **Imágenes generadas:** `GuardadorImagenes` guarda en el bucket público `atelier-media` de Supabase Storage. Requiere `SUPABASE_SERVICE_ROLE_KEY`; si no se configura, la generación no puede guardar imágenes compartidas.
-- **IA:** Gemini se usa para conversaciones y texto; Pollinations para crear y editar imágenes. `GEMINI_API_KEY` y `POLLINATIONS_API_KEY` permanecen solo en Spring.
+- **IA:** Gemini se usa para conversaciones y texto; las imágenes se crean o editan con una **cadena de respaldo de tres niveles**: Pollinations de pago, Pollinations gratuito y AI Horde. `GEMINI_API_KEY` y `POLLINATIONS_API_KEY` permanecen solo en Spring.
 - **Agentes:** `OrquestadorAgentes` filtra el tema ATELIER y enruta a especialistas de catálogo, diseño textil, inventario/viabilidad, tendencias y funcionamiento del proyecto. Son roles del mismo backend y proveedor; no son procesos independientes ni el worker experimental de `feature/ai-worker`.
 
 ## Endpoints principales
@@ -44,23 +51,72 @@ La API requiere que Django y Spring tengan los mismos valores de `API_USER` y `A
 
 La app móvil Android de desarrollo apunta por defecto a `http://10.0.2.2:8080/` (backend local en el emulador) y usa esas credenciales de desarrollo. Para un teléfono físico o un backend publicado, configura `ATELIER_API_BASE_URL`, `ATELIER_API_USER` y `ATELIER_API_PASSWORD` en `mobile/local.properties`; usa HTTPS para cualquier compilación distribuida. La app nunca llama directamente a Gemini/Pollinations: ambas claves se leen en Spring desde `GEMINI_API_KEY` y `POLLINATIONS_API_KEY`.
 
+## Cadena de imágenes (3 niveles)
+
+`GeneradorImagenesCadena` recorre los proveedores en orden y gana el primero que devuelve una imagen. Si todos fallan, responde `503` con el motivo acumulado de cada proveedor.
+
+| Nivel | Proveedor | Genera | Edita | Requisito |
+|---|---|---|---|---|
+| 1 | `ClienteImagenPollinations` | Sí | Sí (multipart) | `POLLINATIONS_API_KEY` con saldo |
+| 2 | `ClienteImagenPollinationsLibre` | Sí | No | Sin clave: `GET image.pollinations.ai/prompt/...` |
+| 3 | `ClienteImagenHorde` | Sí | Sí (`img2img`) | Clave anónima `0000000000` |
+
+- **Nivel 1:** 1024×1024, hasta 4 imágenes. Con la cuenta actual responde `HTTP 402 INSUFFICIENT_BALANCE`, así que en la práctica se usa el nivel 2.
+- **Nivel 2:** `width=1024&height=1024&nologo=true` y `seed` aleatorio, con espera máxima de 60 s. No edita: la cadena continúa al nivel 3.
+- **Nivel 3:** flujo asíncrono (`POST /generate/async`, sondeo de `/generate/check/{id}` cada 3 s, descarga desde `/generate/status/{id}` y `DELETE` best-effort al terminar). La edición viaja como `img2img` con `denoising_strength: 0.65`.
+- La clave anónima de AI Horde acepta como máximo **576×576**; por encima exige kudos, así que el cliente fija esa resolución.
+- Espera máxima de AI Horde: `AI_HORDE_ESPERA_MAXIMA_SEGUNDOS=260`. Django usa `ATELIER_BACKEND_IMAGE_TIMEOUT=330` para no cortar la petición antes que el backend.
+- Verificado en real: generación `201` con JPEG y edición `200` en 172 s con WebP. Un segundo intento devolvió `503` porque la cola de AI Horde superó los 260 s.
+
+`GuardadorImagenes` detecta el formato por firma mágica (JPEG, PNG, GIF o WebP), guarda la imagen en Storage o en disco según el perfil y publica una ruta servida por `/imagenes/**` sin autenticación (un `<img>` no puede enviar Basic Auth). La generación y la edición siguen protegidas.
+
+### Endpoint directo de generación
+
+`POST /api/v1/ia/images/generations` recibe `{ "prompt": "...", "cantidad": 1 }` (`prompt` obligatorio, hasta 2000 caracteres; `cantidad` entre 1 y 4, 1 si se omite) y devuelve una lista de `{ "imagenUrl": "...", "promptUsado": "..." }`, el mismo contrato que ya consume la web. Los DTO son `GenerarImagenIaRequest` e `ImagenIaResponse`.
+
 ## Variables principales
 
 | Variable | Uso |
 |---|---|
-| `SPRING_PROFILES_ACTIVE` | Perfil (`supabase` para base compartida) |
+| `SPRING_PROFILES_ACTIVE` | Perfil (`supabase` para base compartida, `local` para PostgreSQL local) |
 | `SUPABASE_DB_PASSWORD` | Contraseña PostgreSQL de Supabase |
 | `SUPABASE_JDBC_URL`, `SUPABASE_DB_USER` | URL y usuario opcionales del pooler |
 | `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET`, `SUPABASE_SERVICE_ROLE_KEY` | Imágenes compartidas en Storage |
 | `API_USER`, `API_PASSWORD` | HTTP Basic entre Django y Spring |
-| `GEMINI_API_KEY`, `GEMINI_MODELO_TEXTO` | Conversaciones |
-| `POLLINATIONS_API_KEY`, `POLLINATIONS_MODELO_IMAGEN` | Generación/edición de imágenes |
+| `GEMINI_API_KEY`, `GEMINI_MODELO_TEXTO` | Conversaciones y narración |
+| `POLLINATIONS_API_KEY`, `POLLINATIONS_MODELO_IMAGEN` | Generación/edición de imágenes de pago |
+| `AI_HORDE_URL`, `AI_HORDE_API_KEY` | Respaldo AI Horde (API y clave anónima) |
+| `AI_HORDE_MODELO`, `AI_HORDE_PASOS` | Modelo y pasos de muestreo |
+| `AI_HORDE_ESPERA_MAXIMA_SEGUNDOS` | Espera máxima del trabajo asíncrono (260 por defecto) |
+| `IA_TIMEOUT_SEGUNDOS`, `IA_DIRECTORIO_IMAGENES` | Timeout del cliente de pago y carpeta local de imágenes |
 
-No subas contraseñas ni claves privadas. `application-local.properties` se ignora por Git; `web/.env.example` documenta variables sin valores secretos.
+No subas contraseñas ni claves privadas. `application-local.properties` se ignora por Git; `web/.env.example` y `.env.example` documentan variables sin valores secretos.
 
 ## Migración de datos y medios
 
 Flyway crea el esquema al iniciar Spring. Luego, al iniciar Django, sus scripts ejecutan `sincronizar_catalogo_supabase`, `migrar_datos_web_api` y `migrar_imagenes_supabase`. Los comandos conservan el origen local y pueden repetirse para completar una migración interrumpida. Para sincronizar medios compartidos, `SUPABASE_SERVICE_ROLE_KEY` debe estar configurada tanto en Spring como en Django.
+
+## Pruebas
+
+`backend/target/surefire-reports`: **10 clases, 60 pruebas, 0 fallos, 0 errores, 0 omitidas**.
+
+| Clase | Pruebas | Cobertura |
+|---|---:|---|
+| `ApiFlujoTests` | 9 | Integración contra PostgreSQL real |
+| `ApiCatalogoTests` | 9 | Paginación, filtros y slug |
+| `AgentesAtelierTests` | 9 | Enrutamiento del chat y alcance |
+| `ClienteIaHttpTests` | 11 | Cliente HTTP de texto con `MockRestServiceServer` |
+| `ClienteImagenPollinationsTests` | 6 | Proveedor de pago: generación y edición |
+| `ClienteImagenPollinationsLibreTests` | 3 | Nivel gratuito: descarga, vacío y error |
+| `ClienteImagenHordeTests` | 2 | Trabajo asíncrono e `img2img` |
+| `GeneradorImagenesCadenaTests` | 3 | Fallback, fallo total y edición |
+| `PuenteIaTests` | 7 | Estado sin IA, 404 y plantillas |
+| `BackendApplicationTests` | 1 | Contexto de Spring |
+
+```powershell
+cd backend
+.\mvnw.cmd test
+```
 
 ## Verificación local
 
