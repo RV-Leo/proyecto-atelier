@@ -4,9 +4,6 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
-from .models import Coleccion, Perfil
-
-
 class RegistroForm(UserCreationForm):
     """Registro de nuevos usuarios de la plataforma web."""
 
@@ -30,33 +27,24 @@ class RegistroForm(UserCreationForm):
         return usuario
 
 
-class PerfilForm(forms.ModelForm):
+class PerfilForm(forms.Form):
     """Edición de la información del perfil desde la web."""
 
-    class Meta:
-        model = Perfil
-        fields = [
-            'nombre_artistico',
-            'bio',
-            'ciudad',
-            'preferencias',
-            'avatar',
-            'acepta_comunicaciones',
-        ]
-        widgets = {
-            'bio': forms.Textarea(attrs={'rows': 3}),
-            'preferencias': forms.Textarea(
-                attrs={'rows': 3, 'placeholder': 'Ej.: telas naturales, paletas sobrias, siluetas amplias…'}
-            ),
-        }
+    nombre_artistico = forms.CharField(label='Nombre artístico', max_length=80, required=False)
+    bio = forms.CharField(label='Bio', max_length=400, required=False,
+                          widget=forms.Textarea(attrs={'rows': 3}))
+    ciudad = forms.CharField(label='Ciudad', max_length=80, required=False)
+    preferencias = forms.CharField(label='Preferencias de diseño', max_length=600, required=False,
+        help_text='Estilos, colores y telas que prefieres en tus propuestas.',
+        widget=forms.Textarea(attrs={'rows': 3, 'placeholder': 'Ej.: telas naturales, paletas sobrias, siluetas amplias…'}))
+    avatar = forms.ImageField(label='Avatar', required=False)
+    acepta_comunicaciones = forms.BooleanField(label='Quiero recibir novedades', required=False)
 
 
-class ColeccionForm(forms.ModelForm):
+class ColeccionForm(forms.Form):
     """Creación de colecciones de productos del usuario."""
 
-    class Meta:
-        model = Coleccion
-        fields = ['nombre', 'descripcion', 'imagen']
-        widgets = {
-            'descripcion': forms.Textarea(attrs={'rows': 3}),
-        }
+    nombre = forms.CharField(label='Nombre', max_length=100)
+    descripcion = forms.CharField(label='Descripción', required=False,
+        widget=forms.Textarea(attrs={'rows': 3}))
+    imagen = forms.ImageField(label='Imagen', required=False)

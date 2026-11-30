@@ -10,12 +10,10 @@ import random
 import re
 import base64
 from urllib.parse import urlparse
-from django.db.models import Q
-from catalogo.models import Producto
+from catalogo import api_cliente
 
 from django.conf import settings
 
-from catalogo.repositories import CatalogoRepository
 from core.placeholder import generar_textura_tela
 from .ia_gateway import ClientePuenteIA, PuenteIAError, descargar_imagen_backend, solicitar_backend
 
@@ -49,8 +47,8 @@ class ProveedorDemo(ProveedorDiseno):
         self.esfuerzo = int(esfuerzo)
 
     def _materiales_disponibles(self, paleta):
-        catalogo = CatalogoRepository()
-        materiales = list(catalogo.materiales_disponibles())
+        inventario = api_cliente.listar_materiales()
+        materiales = [m for m in inventario if m.disponible]
         if not materiales:
             return [], False, False
         relacionados = []
@@ -59,7 +57,7 @@ class ProveedorDemo(ProveedorDiseno):
                 relacionados.append(m)
         stock = len(materiales)
         hay_stock_bajo = any(m.stock_bajo for m in materiales)
-        hay_agotados = catalogo.existen_materiales_agotados()
+        hay_agotados = any(m.agotado for m in inventario)
         return (relacionados or materiales[:3]), hay_stock_bajo, hay_agotados
 
     def generar(self, resumen, opciones):
@@ -217,18 +215,17 @@ def contexto_catalogo(texto, request=None):
                'me', 'puedes', 'puedo', 'recomiendas', 'recomendar', 'dime', 'hola', 'favor'}
     palabras = [p for p in re.findall(r'[\wáéíóúñ]+', texto.lower())
                 if len(p) > 2 and p not in ignorar]
-    consulta = Producto.objects.all()
-    no_hubo_coincidencia = False
+    pagina = api_cliente.listar_productos_catalogo(
+        pagina=1, tamano=100, q=palabras[0] if palabras else None
+    )
+    productos = pagina.object_list
     if palabras:
-        filtro = Q()
-        for palabra in palabras[:8]:
-            filtro |= Q(nombre__icontains=palabra) | Q(descripcion__icontains=palabra) | Q(
-                composicion__icontains=palabra
-            ) | Q(color__icontains=palabra) | Q(tipo__icontains=palabra)
-        productos = list(consulta.filter(filtro).distinct()[:5])
-        no_hubo_coincidencia = not productos
-    else:
-        productos = list(consulta.order_by('-es_destacado', '-actualizado')[:5])
+        productos = [p for p in productos if any(
+            palabra in ' '.join((p.nombre, p.descripcion, p.composicion, p.color, p.tipo)).casefold()
+            for palabra in palabras[:8]
+        )]
+    productos = productos[:5]
+    no_hubo_coincidencia = bool(palabras) and not productos
     if no_hubo_coincidencia:
         return ('No se encontraron productos que coincidan con la búsqueda de la persona en el catálogo actual. '
                 'Dile con claridad que no aparece un resultado para esa consulta y pregúntale si quiere probar '

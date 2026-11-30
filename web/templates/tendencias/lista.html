@@ -34,6 +34,12 @@
         {% endif %}
       </form>
 
+      {% if error_api %}
+        <div class="nota-demo" role="alert">
+          <strong>No se pudieron cargar las tendencias.</strong> {{ error_api }}
+        </div>
+      {% endif %}
+
       {% if tendencias %}
         <div class="rejilla-estrecha">
           {% for tendencia in tendencias %}
@@ -54,10 +60,12 @@
                 {{ tendencia.nombre }}
               </h3>
               <p class="carta-descripcion">{{ tendencia.descripcion }}</p>
-              <div class="carta-pie">
-                <span style="font-size:.85rem;color:var(--gris-texto)"><strong>{{ tendencia.popularidad }}%</strong> de popularidad</span>
-              </div>
-              <div class="barra"><span style="width: {{ tendencia.popularidad }}%"></span></div>
+              {% if tendencia.popularidad %}
+                <div class="carta-pie">
+                  <span style="font-size:.85rem;color:var(--gris-texto)"><strong>{{ tendencia.popularidad }}%</strong> de popularidad</span>
+                </div>
+                <div class="barra"><span style="width: {{ tendencia.popularidad }}%"></span></div>
+              {% endif %}
             </div>
           </article>
           {% endfor %}

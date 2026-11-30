@@ -1,5 +1,7 @@
 """Casos de uso de cuentas y experiencia de cliente."""
 
+from django.core.files.storage import default_storage
+
 from .repositories import CuentasRepository
 
 
@@ -24,13 +26,13 @@ class CuentasService:
             'perfil': perfil,
             'nombre': nombre,
             'colecciones': colecciones,
-            'total_colecciones': colecciones.count(),
+            'total_colecciones': len(colecciones),
             'favoritas': favoritas,
-            'total_favoritas': self.repository.propuestas_favoritas(usuario).count(),
+            'total_favoritas': len(self.repository.propuestas_favoritas(usuario)),
             'propuestas': propuestas[:6],
-            'total_propuestas': propuestas.count(),
+            'total_propuestas': len(propuestas),
             'favoritos': favoritos,
-            'total_favoritos': self.repository.favoritas_usuario(usuario).count(),
+            'total_favoritos': len(self.repository.favoritas_usuario(usuario)),
             'recomendados': self.repository.productos_recomendados(),
             'tendencias': tendencias,
         }
@@ -42,8 +44,18 @@ class CuentasService:
             'colecciones': self.repository.colecciones_perfil(usuario),
             'favoritos': self.repository.favoritos_con_producto(usuario),
             'propuestas': self.repository.propuestas_recientes(usuario),
-            'total_propuestas': self.repository.propuestas_usuario(usuario).count(),
+            'total_propuestas': len(self.repository.propuestas_usuario(usuario)),
         }
+
+    def guardar_perfil(self, usuario, formulario):
+        datos = dict(formulario.cleaned_data)
+        imagen = datos.pop('avatar', None)
+        if imagen:
+            nombre = default_storage.save(
+                f'perfiles/{usuario.get_username()}-{imagen.name}', imagen
+            )
+            datos['avatar'] = nombre
+        return self.repository.guardar_perfil(usuario, datos)
 
     def alternar_favorito(self, usuario, producto_id):
         producto = self.repository.producto_por_id(producto_id)
@@ -53,9 +65,14 @@ class CuentasService:
         return producto, creado
 
     def guardar_coleccion(self, usuario, formulario):
-        coleccion = formulario.save(commit=False)
-        coleccion.usuario = usuario
-        return self.repository.guardar_coleccion(coleccion)
+        datos = dict(formulario.cleaned_data)
+        imagen = datos.pop('imagen', None)
+        if imagen:
+            nombre = default_storage.save(
+                f'colecciones/{usuario.get_username()}-{imagen.name}', imagen
+            )
+            datos['imagen'] = nombre
+        return self.repository.guardar_coleccion(usuario, datos)
 
     def detalle_coleccion(self, usuario, slug):
         coleccion = self.repository.coleccion_por_slug(slug)
@@ -63,10 +80,7 @@ class CuentasService:
         return {
             'coleccion': coleccion,
             'es_propia': propia,
-            'productos_todos': (
-                self.repository.productos() if propia
-                else self.repository.productos().none()
-            ),
+            'productos_todos': self.repository.productos() if propia else [],
         }
 
     def agregar_producto(self, usuario, slug, producto_id):

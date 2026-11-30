@@ -103,5 +103,7 @@ class Favorito(models.Model):
 @receiver(post_save, sender=User)
 def crear_perfil_usuario(sender, instance, created, **kwargs):
     """Crea el perfil automáticamente al registrar un usuario."""
-    if created:
+    # During loaddata, profile rows are part of the fixture and must be loaded
+    # after their users. Creating one here (raw=True) races fixture insertion.
+    if created and not kwargs.get('raw', False):
         Perfil.objects.get_or_create(usuario=instance)

@@ -1,30 +1,27 @@
 """Acceso a datos de tendencias."""
 
+from catalogo import api_cliente
 from .models import Tendencia
-from django.db.models import Q
 
 
 class TendenciasRepository:
     def activas(self):
-        return Tendencia.objects.filter(activa=True)
+        return api_cliente.listar_tendencias()
 
     def temporadas(self):
-        return list(
-            Tendencia.objects.exclude(temporada='').values_list('temporada', flat=True)
-            .distinct().order_by('temporada')
-        )
+        return sorted({t.temporada for t in self.activas() if t.temporada})
 
     def buscar(self, filtros):
         tendencias = self.activas()
+        q = (filtros.get('q') or '').casefold()
         if filtros.get('q'):
-            tendencias = tendencias.filter(
-                Q(nombre__icontains=filtros['q'])
-                | Q(descripcion__icontains=filtros['q'])
-            )
+            tendencias = [t for t in tendencias if q in t.nombre.casefold()
+                          or q in t.descripcion.casefold()]
         if filtros.get('tipo'):
-            tendencias = tendencias.filter(tipo=filtros['tipo'])
+            tendencias = [t for t in tendencias if t.tipo == filtros['tipo']]
         if filtros.get('temporada'):
-            tendencias = tendencias.filter(temporada__icontains=filtros['temporada'])
+            temporada = filtros['temporada'].casefold()
+            tendencias = [t for t in tendencias if temporada in t.temporada.casefold()]
         return tendencias
 
     def tipos(self):

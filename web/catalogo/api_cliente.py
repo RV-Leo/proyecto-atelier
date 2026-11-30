@@ -199,6 +199,164 @@ class Material:
 
 
 @dataclass(frozen=True)
+class TendenciaCatalogo:
+    """Tendencia mantenida en Supabase con los campos de la plantilla web."""
+
+    id: int
+    nombre: str
+    descripcion: str
+    tipo: str
+    temporada: str
+    color: str
+    popularidad: int
+    imagen: Any
+    activa: bool = True
+
+    def get_tipo_display(self) -> str:
+        return {'COLOR': 'Color', 'TELA': 'Tela', 'ESTILO': 'Estilo',
+                'PRENDA': 'Prenda', 'TEMPORADA': 'Temporada'}.get(self.tipo, self.tipo)
+
+    @classmethod
+    def desde_api(cls, datos: dict[str, Any]) -> 'TendenciaCatalogo':
+        valores = [datos.get('estilo'), datos.get('tela'), datos.get('colores')]
+        valores = [str(valor).strip() for valor in valores if valor and str(valor).strip()]
+        url_imagen = (datos.get('imagenUrl') or '').strip()
+        return cls(
+            id=datos.get('id'),
+            nombre=datos.get('titulo') or 'Tendencia textil',
+            descripcion=' · '.join(valores) or 'Inspiración textil de ATELIER.',
+            tipo='ESTILO' if datos.get('estilo') else ('TELA' if datos.get('tela') else 'COLOR'),
+            temporada='',
+            color='',
+            popularidad=0,
+            imagen=SimpleNamespace(url=url_imagen) if url_imagen else None,
+        )
+
+
+@dataclass(frozen=True)
+class CategoriaCatalogo:
+    id: int
+    nombre: str
+    slug: str
+    descripcion: str = ''
+    orden: int = 0
+
+    @classmethod
+    def desde_api(cls, datos: dict[str, Any]) -> 'CategoriaCatalogo':
+        return cls(
+            id=datos.get('id'),
+            nombre=datos.get('nombre') or '',
+            slug=datos.get('slug') or '',
+            descripcion=datos.get('descripcion') or '',
+            orden=int(datos.get('orden') or 0),
+        )
+
+
+@dataclass(frozen=True)
+class ProductoCatalogo:
+    """Producto comercial de Supabase, expuesto por la API Spring."""
+
+    id: int
+    nombre: str
+    slug: str
+    descripcion: str
+    tipo: str
+    categoria: SimpleNamespace
+    estilo: str
+    temporada: str
+    color: str
+    composicion: str
+    precio: float
+    unidades: int
+    imagen: Any
+    es_destacado: bool
+    es_tendencia: bool
+    es_nuevo: bool
+
+    @property
+    def pk(self) -> int:
+        return self.id
+
+    @property
+    def colores(self) -> str:
+        return self.color
+
+    @property
+    def tela(self) -> str:
+        return self.composicion
+
+    @property
+    def disponible(self) -> bool:
+        return self.unidades > 0
+
+    @property
+    def estado(self) -> str | None:
+        if not self.disponible:
+            return 'agotado'
+        if self.es_tendencia:
+            return 'tendencia'
+        if self.es_nuevo:
+            return 'nuevo'
+        return None
+
+    @property
+    def estado_visual(self) -> str | None:
+        return self.estado
+
+    def get_tipo_display(self) -> str:
+        return {'PRENDA': 'Prenda', 'TELA': 'Tela', 'ACCESORIO': 'Accesorio'}.get(
+            self.tipo.upper(), self.tipo
+        )
+
+    def get_estado_display(self) -> str:
+        return {'agotado': 'Agotado', 'tendencia': 'Tendencia', 'nuevo': 'Nuevo'}.get(
+            self.estado or '', 'Disponible'
+        )
+
+    def get_temporada_display(self) -> str:
+        return {'PV': 'Primavera-Verano', 'OI': 'Otoño-Invierno', 'AT': 'Atemporal'}.get(
+            self.temporada, self.temporada
+        )
+
+    def get_absolute_url(self) -> str:
+        return reverse('catalogo:detalle', kwargs={'slug': self.slug})
+
+    @classmethod
+    def desde_api(cls, datos: dict[str, Any]) -> 'ProductoCatalogo':
+        categoria = datos.get('categoria') or {}
+        ruta_imagen = (datos.get('imagen') or '').strip()
+        imagen = None
+        if ruta_imagen:
+            if ruta_imagen.startswith(('http://', 'https://', '/')):
+                url_imagen = ruta_imagen
+            else:
+                url_imagen = settings.MEDIA_URL.rstrip('/') + '/' + ruta_imagen.lstrip('/')
+            imagen = SimpleNamespace(url=url_imagen)
+        return cls(
+            id=datos.get('id'),
+            nombre=datos.get('nombre') or '',
+            slug=datos.get('slug') or '',
+            descripcion=datos.get('descripcion') or '',
+            tipo=datos.get('tipo') or '',
+            categoria=SimpleNamespace(
+                id=categoria.get('id'),
+                nombre=categoria.get('nombre') or '',
+                slug=categoria.get('slug') or '',
+            ),
+            estilo=datos.get('estilo') or '',
+            temporada=datos.get('temporada') or 'AT',
+            color=datos.get('color') or '',
+            composicion=datos.get('composicion') or '',
+            precio=_numero(datos.get('precio')),
+            unidades=int(datos.get('unidades') or 0),
+            imagen=imagen,
+            es_destacado=bool(datos.get('esDestacado', False)),
+            es_tendencia=bool(datos.get('esTendencia', False)),
+            es_nuevo=bool(datos.get('esNuevo', False)),
+        )
+
+
+@dataclass(frozen=True)
 class Paginador:
     """Mínimo de ``django.core.paginator.Paginator`` que usan las plantillas."""
 
@@ -286,6 +444,99 @@ def _parametros(**filtros: Any) -> dict[str, Any]:
     return {clave: valor for clave, valor in filtros.items() if valor not in (None, '')}
 
 
+def _escribir(
+    metodo: str, path: str, cuerpo: dict[str, Any] | None = None,
+    params: dict[str, Any] | None = None,
+) -> Any:
+    try:
+        respuesta = requests.request(
+            metodo,
+            _url(path),
+            json=cuerpo,
+            params=params,
+            auth=(settings.API_USER, settings.API_PASSWORD),
+            timeout=settings.API_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        raise ApiNoDisponible(
+            'No se pudo conectar con la API (%s).' % settings.API_BASE_URL
+        ) from exc
+    if respuesta.status_code >= 400:
+        raise ApiNoDisponible(
+            'La API respondió %s al guardar %s.' % (respuesta.status_code, path)
+        )
+    if respuesta.status_code == 204 or not respuesta.content:
+        return None
+    try:
+        return respuesta.json()
+    except ValueError as exc:
+        raise ApiNoDisponible('La API devolvió una respuesta que no es JSON.') from exc
+
+
+def listar_categorias_catalogo() -> list[CategoriaCatalogo]:
+    datos = _get('catalogo/categorias') or []
+    return [CategoriaCatalogo.desde_api(item) for item in datos]
+
+
+def crear_categoria_catalogo(cuerpo: dict[str, Any]) -> CategoriaCatalogo:
+    datos = _escribir('POST', 'catalogo/categorias', cuerpo)
+    return CategoriaCatalogo.desde_api(datos)
+
+
+def listar_productos_catalogo(
+    pagina: int = 1,
+    tamano: int = 12,
+    q: str | None = None,
+    categoria: str | None = None,
+    tipo: str | None = None,
+    temporada: str | None = None,
+    estilo: str | None = None,
+) -> Pagina:
+    datos = _get(
+        'catalogo/productos',
+        _parametros(
+            pagina=pagina, tamano=tamano, q=q, categoria=categoria, tipo=tipo,
+            temporada=temporada, estilo=estilo,
+        ),
+    ) or {'items': []}
+    items = [ProductoCatalogo.desde_api(item) for item in datos.get('items', [])]
+    return Pagina(
+        object_list=items,
+        number=int(datos.get('pagina', pagina)),
+        tamano=int(datos.get('tamano', tamano)),
+        paginator=Paginador(
+            count=int(datos.get('total', len(items))),
+            num_pages=int(datos.get('totalPaginas', 1)),
+        ),
+        primera=bool(datos.get('primera', True)),
+        ultima=bool(datos.get('ultima', True)),
+    )
+
+
+def producto_catalogo_por_slug(slug: str) -> ProductoCatalogo | None:
+    datos = _get('catalogo/productos/slug/%s' % slug)
+    return ProductoCatalogo.desde_api(datos) if datos else None
+
+
+def producto_catalogo_por_id(pk: int) -> ProductoCatalogo | None:
+    datos = _get('catalogo/productos/%s' % pk)
+    return ProductoCatalogo.desde_api(datos) if datos else None
+
+
+def crear_producto_catalogo(cuerpo: dict[str, Any]) -> ProductoCatalogo:
+    return ProductoCatalogo.desde_api(_escribir('POST', 'catalogo/productos', cuerpo))
+
+
+def actualizar_producto_catalogo(pk: int, cuerpo: dict[str, Any]) -> ProductoCatalogo:
+    return ProductoCatalogo.desde_api(
+        _escribir('PUT', 'catalogo/productos/%s' % pk, cuerpo)
+    )
+
+
+def eliminar_producto_catalogo(pk: int) -> None:
+    _escribir('DELETE', 'catalogo/productos/%s' % pk)
+
+
 def listar_prendas(
     pagina: int = 1,
     tamano: int = 12,
@@ -339,3 +590,82 @@ def listar_materiales(q: str | None = None, estado: str | None = None) -> list[M
     estado_api = estados.get((estado or '').strip().lower(), estado)
     datos = _get('materiales', _parametros(q=q, estado=estado_api)) or {'items': []}
     return [Material.desde_api(item) for item in datos.get('items', [])]
+
+
+def listar_tendencias() -> list[TendenciaCatalogo]:
+    """Obtiene todas las tendencias públicas desde la API conectada a Supabase."""
+    datos = _get('tendencias') or {'items': []}
+    return [TendenciaCatalogo.desde_api(item) for item in datos.get('items', [])]
+
+
+def listar_datos_web(recurso: str, propietario: str | None = None) -> list[dict[str, Any]]:
+    """Lee datos privados del usuario persistidos por Spring en Supabase."""
+    datos = _get('web/%s' % recurso, _parametros(propietario=propietario)) or []
+    return datos
+
+
+def comprobar_api_datos_web() -> None:
+    """Confirma que Spring ejecuta la ruta de datos y que Supabase ya migró V7."""
+    try:
+        respuesta = requests.get(
+            _url('web/auditoria'), params={'propietario': '__verificacion__'},
+            auth=(settings.API_USER, settings.API_PASSWORD), timeout=settings.API_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        raise ApiNoDisponible('No se pudo conectar con la API Spring.') from exc
+    if respuesta.status_code == 404:
+        raise ApiNoDisponible('Spring aún no tiene activa la API web de Supabase (migración V7).')
+    if respuesta.status_code >= 400:
+        raise ApiNoDisponible('Spring respondió %s al revisar la migración V7.' % respuesta.status_code)
+
+
+def obtener_dato_web(recurso: str, propietario: str, clave: str) -> dict[str, Any] | None:
+    """Obtiene un registro privado sin consultar tablas de negocio Django."""
+    return _get(
+        'web/%s/%s' % (recurso, clave), {'propietario': propietario}
+    )
+
+
+def guardar_dato_web(
+    recurso: str, propietario: str, clave: str, datos: dict[str, Any]
+) -> dict[str, Any]:
+    """Crea o actualiza un registro privado mediante la API de Spring."""
+    resultado = _escribir(
+        'PUT', 'web/%s/%s' % (recurso, clave), datos,
+        params={'propietario': propietario},
+    )
+    return resultado.get('datos', datos)
+
+
+def registrar_actividad_agente(agente: str, estado: str, usuario: str | None = None) -> None:
+    """Guarda en Supabase una notificación de ejecución del asistente."""
+    from datetime import datetime, timezone
+    from uuid import uuid4
+
+    guardar_dato_web('actividad_agente', usuario or 'visitante', uuid4().hex, {
+        'agente': agente,
+        'estado': estado,
+        'usuario': usuario,
+        'creada': datetime.now(timezone.utc).isoformat(),
+    })
+
+
+def eliminar_dato_web(recurso: str, propietario: str, clave: str) -> None:
+    """Elimina un registro privado del propietario autenticado."""
+    # _escribir soporta parámetros en la ruta; para evitar mezclar propietarios
+    # se ejecuta aquí la llamada con la query explícita.
+    try:
+        respuesta = requests.delete(
+            _url('web/%s/%s' % (recurso, clave)),
+            params={'propietario': propietario},
+            auth=(settings.API_USER, settings.API_PASSWORD),
+            timeout=settings.API_TIMEOUT,
+        )
+    except requests.RequestException as exc:
+        raise ApiNoDisponible(
+            'No se pudo conectar con la API (%s).' % settings.API_BASE_URL
+        ) from exc
+    if respuesta.status_code >= 400:
+        raise ApiNoDisponible(
+            'La API respondió %s al eliminar un registro.' % respuesta.status_code
+        )

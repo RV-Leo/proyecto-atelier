@@ -1,9 +1,13 @@
 """Registro de cambios realizados mediante las pantallas administrativas ATELIER."""
 
 import json
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from uuid import uuid4
 
 from django.core.serializers.json import DjangoJSONEncoder
 
+from catalogo import api_cliente
 from .models import EventoAuditoria
 
 
@@ -86,15 +90,21 @@ def _cambios(request, objeto, accion, formulario=None):
 
 
 def registrar_cambio(request, objeto, accion, formulario=None):
-    """Persiste un evento de auditoría tras completar un cambio correctamente."""
+    """Persiste la auditoría en Supabase a través de la API Spring."""
     actor = request.user if request.user.is_authenticated else None
-    return EventoAuditoria.objects.create(
-        actor=actor,
-        accion=accion,
-        aplicacion=objeto._meta.app_label,
-        modelo=str(objeto._meta.verbose_name),
-        objeto_id=str(objeto.pk),
-        objeto=str(objeto)[:240],
-        cambios=_cambios(request, objeto, accion, formulario),
-        ip=request.META.get('REMOTE_ADDR'),
+    registro = {
+        'actor': actor.get_username() if actor else 'Sistema',
+        'accion': accion,
+        'aplicacion': objeto._meta.app_label,
+        'modelo': str(objeto._meta.verbose_name),
+        'objeto_id': str(objeto.pk),
+        'objeto': str(objeto)[:240],
+        'cambios': _cambios(request, objeto, accion, formulario),
+        'ip': request.META.get('REMOTE_ADDR'),
+        'creada': datetime.now(timezone.utc).isoformat(),
+    }
+    api_cliente.guardar_dato_web(
+        'auditoria', 'administracion',
+        uuid4().hex, registro,
     )
+    return SimpleNamespace(**registro)
