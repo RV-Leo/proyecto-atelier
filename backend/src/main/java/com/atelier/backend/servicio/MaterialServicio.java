@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.text.Normalizer;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -115,8 +116,9 @@ public class MaterialServicio {
     }
 
     public MaterialResponse actualizar(Long id, MaterialRequest datos) {
-        aplicar(datos, obtenerEntidad(id));
-        return MaterialResponse.desde(materiales.save(obtenerEntidad(id)));
+        Material material = obtenerEntidad(id);
+        aplicar(datos, material);
+        return MaterialResponse.desde(materiales.save(material));
     }
 
     public void eliminar(Long id) {
@@ -146,13 +148,33 @@ public class MaterialServicio {
 
     private void aplicar(MaterialRequest datos, Material material) {
         material.setNombre(datos.nombre());
+        material.setSlug(slug(datos.slug(), datos.nombre(), material.getId()));
         material.setTipo(datos.tipo());
         material.setColor(datos.color());
+        material.setComposicion(datos.composicion());
+        material.setTipoTela(datos.tipoTela());
+        material.setUbicacion(datos.ubicacion());
         material.setUnidad(datos.unidad());
         material.setStock(datos.stock());
         material.setStockMinimo(datos.stockMinimo());
         material.setProveedor(datos.proveedor());
         material.setPrecioUnitario(datos.precioUnitario());
         material.setActivo(datos.activo() == null || datos.activo());
+    }
+
+    private String slug(String indicado, String nombre, Long idActual) {
+        String fuente = indicado == null || indicado.isBlank() ? nombre : indicado;
+        String base = Normalizer.normalize(fuente.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-|-$", "");
+        base = base.substring(0, Math.min(120, base.length()));
+        String candidato = base;
+        int sufijo = 1;
+        while (materiales.findBySlug(candidato)
+                .map(existente -> !existente.getId().equals(idActual)).orElse(false)) {
+            String terminacion = "-" + sufijo++;
+            candidato = base.substring(0, Math.min(base.length(), 140 - terminacion.length())) + terminacion;
+        }
+        return candidato;
     }
 }

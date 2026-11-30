@@ -17,6 +17,13 @@ public record TendenciaResponse(
         String colores,
         String estilo,
         String tela,
+        String slug,
+        String tipo,
+        String temporada,
+        String color,
+        int popularidad,
+        boolean activa,
+        int orden,
         Instant capturadoEn) {
 
     public static TendenciaResponse desde(Tendencia t) {
@@ -30,6 +37,8 @@ public record TendenciaResponse(
                 t.getColores(),
                 t.getEstilo(),
                 t.getTela(),
+                t.getSlug(), t.getTipo(), t.getTemporada(), t.getColor(),
+                t.getPopularidad(), t.isActiva(), t.getOrden(),
                 t.getCapturadoEn());
     }
 }

@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -14,7 +18,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.math.BigDecimal;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
@@ -151,12 +154,12 @@ class ClienteIaHttpTests {
 
     /** Algunos servidores devuelven los bytes en base64 en vez de una URL. */
     @Test
-    void generarImagenesGuardaEnDiscoLaVersionEnBase64() throws Exception {
+    void generarImagenesGuardaEnStorageLaVersionEnBase64() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer servidor = MockRestServiceServer.bindTo(builder).build();
         ClienteIaHttp cliente = cliente(servidor, builder);
 
-        String contenido = "no es un png de verdad, solo se comprueba que se guarda";
+        String contenido = "no es un png de verdad, solo se comprueba que se carga";
         String base64 = Base64.getEncoder().encodeToString(contenido.getBytes());
 
         servidor.expect(requestTo(BASE + "/images/generations"))
@@ -167,12 +170,7 @@ class ClienteIaHttpTests {
         List<ClienteIa.ImagenGenerada> imagenes = cliente.generarImagenes("un vestido", 1);
 
         assertEquals(1, imagenes.size());
-        String url = imagenes.get(0).url();
-        assertTrue(url.startsWith("/imagenes/"), "la imagen guardada debe servirse bajo /imagenes/");
-
-        Path guardada = carpetaTemporal.resolve(url.substring("/imagenes/".length()));
-        assertTrue(Files.exists(guardada), "el archivo debe existir en disco");
-        assertEquals(contenido, Files.readString(guardada));
+        assertEquals("https://storage.test/diseno.png", imagenes.get(0).url());
     }
 
     /** Un 5xx del servidor debe llegar como 503, no como 500 con stack de Spring. */
@@ -238,7 +236,10 @@ class ClienteIaHttpTests {
     private ClienteIaHttp cliente(MockRestServiceServer servidor, RestClient.Builder builder) {
         IaProperties propiedades = new IaProperties(
                 BASE, "", "qwen-texto", "qwen-imagen", 0, carpetaTemporal.toString(), "");
-        return new ClienteIaHttp(propiedades, new GuardadorImagenes(propiedades), builder);
+        SupabaseStorageClient storage = mock(SupabaseStorageClient.class);
+        when(storage.guardar(any(byte[].class), anyString(), anyString()))
+                .thenReturn("https://storage.test/diseno.png");
+        return new ClienteIaHttp(propiedades, new GuardadorImagenes(storage), builder);
     }
 
     private Prenda prenda() {

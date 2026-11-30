@@ -1,32 +1,27 @@
 package com.atelier.backend.ia;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.atelier.backend.config.IaProperties;
-
 /**
- * Guarda en disco las imágenes que devuelve el modelo.
+ * Guarda las imágenes que devuelve el modelo en el almacenamiento compartido.
  *
  * <p>No todos los proveedores devuelven lo mismo: algunos mandan los bytes en
  * base64 dentro de un JSON, y otros como Pollinations devuelven directamente
  * el archivo (JPEG). Ambos casos acaban aquí, y la extensión se elige mirando
- * las firmas mágicas del archivo para que el gestor de estáticos sirva el
- * Content-Type correcto.
+ * las firmas mágicas del archivo para asignar el Content-Type correcto antes
+ * de subirlas a Supabase Storage.
  */
 @Component
 public class GuardadorImagenes {
 
-    private final Path directorio;
+    private final SupabaseStorageClient storage;
 
-    public GuardadorImagenes(IaProperties propiedades) {
-        this.directorio = Path.of(propiedades.directorioImagenes());
+    public GuardadorImagenes(SupabaseStorageClient storage) {
+        this.storage = storage;
     }
 
     public String guardar(String base64) {
@@ -44,18 +39,15 @@ public class GuardadorImagenes {
      * Content-Type equivocado.
      */
     public String guardar(byte[] bytes) {
-        try {
-            Path carpeta = directorio.resolve(LocalDate.now().toString());
-            Files.createDirectories(carpeta);
-
-            Path destino = carpeta.resolve(UUID.randomUUID() + "." + extensionDe(bytes));
-            Files.write(destino, bytes);
-
-            // Ruta relativa: el gestor de estáticos la sirve bajo /imagenes/.
-            return "/imagenes/" + directorio.relativize(destino).toString().replace('\\', '/');
-        } catch (IOException e) {
-            throw new IaNoDisponibleException("No se pudo guardar la imagen generada", e);
-        }
+        String extension = extensionDe(bytes);
+        String contentType = switch (extension) {
+            case "jpg" -> "image/jpeg";
+            case "webp" -> "image/webp";
+            case "gif" -> "image/gif";
+            default -> "image/png";
+        };
+        String ruta = "disenos/" + LocalDate.now() + "/" + UUID.randomUUID() + "." + extension;
+        return storage.guardar(bytes, contentType, ruta);
     }
 
     /** Extensión según las firmas mágicas; png por defecto, como siempre. */

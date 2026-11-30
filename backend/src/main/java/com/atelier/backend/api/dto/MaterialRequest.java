@@ -25,6 +25,10 @@ public record MaterialRequest(
         String tipo,
         @Size(max = 50, message = "el color no puede superar 50 caracteres")
         String color,
+        @Size(max = 140) String slug,
+        @Size(max = 120) String composicion,
+        @Size(max = 80) String tipoTela,
+        @Size(max = 80) String ubicacion,
         @NotNull(message = "la unidad es obligatoria")
         UnidadMedida unidad,
         @NotNull(message = "el stock es obligatorio")

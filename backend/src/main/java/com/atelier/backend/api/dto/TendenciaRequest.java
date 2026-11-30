@@ -22,5 +22,12 @@ public record TendenciaRequest(
         @Size(max = 500) String imagenUrl,
         @Size(max = 200) String colores,
         @Size(max = 40) String estilo,
-        @Size(max = 80) String tela) {
+        @Size(max = 80) String tela,
+        @Size(max = 120) String slug,
+        @Size(max = 12) String tipo,
+        @Size(max = 60) String temporada,
+        @Size(max = 20) String color,
+        Integer popularidad,
+        Boolean activa,
+        Integer orden) {
 }
