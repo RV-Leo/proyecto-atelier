@@ -101,32 +101,11 @@ class AdminRepository {
     }
 
     suspend fun crearProducto(nuevo: ProductoEdicion, idCategoria: Long = 1) = withContext(Dispatchers.IO) {
-        val nuevoId = (System.currentTimeMillis() % 100000).toString()
-        val nuevoDto = ProductoSupabaseDto(
-        id = JsonPrimitive(nuevoId),
-        nombre = nuevo.nombre.trim(),
-        slug = nuevo.nombre.lowercase().replace(' ', '-'),
-        descripcion = nuevo.descripcion.trim(),
-        tipo = "PRENDA",
-        categoriaId = JsonPrimitive(idCategoria.toString()),
-        color = nuevo.color.trim(),
-        precio = nuevo.precio,
-        unidades = nuevo.unidades,
-        imagen = nuevo.imagenUrl,
-        esDestacado = nuevo.destacado,
-        esTendencia = nuevo.tendencia,
-        esNuevo = nuevo.nuevo
-        )
-
-        val lista = _productosLocales ?: mutableListOf()
-        lista.add(0, nuevoDto)
-        _productosLocales = lista
-
-        // Intentar guardar objeto Json en Supabase con nombres exactos de columnas Postgres
+        val slug = nuevo.nombre.trim().lowercase().replace(' ', '-').take(50)
         try {
             val insertMap = buildJsonObject {
                 put("nombre", JsonPrimitive(nuevo.nombre.trim()))
-                put("slug", JsonPrimitive(nuevo.nombre.lowercase().replace(' ', '-').take(50)))
+                put("slug", JsonPrimitive(slug))
                 put("descripcion", JsonPrimitive(nuevo.descripcion.trim()))
                 put("tipo", JsonPrimitive("PRENDA"))
                 put("categoria_id", JsonPrimitive(idCategoria))
@@ -144,13 +123,15 @@ class AdminRepository {
                 put("es_nuevo", JsonPrimitive(nuevo.nuevo))
             }
             client.from("catalogo_producto").insert(insertMap)
-        } catch (_: Exception) { }
+        } catch (error: Exception) {
+            throw IllegalStateException("No se pudo crear el producto en Supabase: ${error.message ?: "revisa permisos y campos requeridos"}", error)
+        }
+        _productosLocales = null
 
-        // Registrar auditoría local
         registrarEventoAuditoriaLocal(
         accion = "crear",
         modelo = "Producto",
-        objetoId = nuevoId,
+        objetoId = slug,
         objeto = nuevo.nombre.trim(),
         cambios = listOf(
         CambioAdminDto("nombre", "", nuevo.nombre.trim()),
@@ -162,25 +143,6 @@ class AdminRepository {
     }
 
     suspend fun actualizarProducto(id: String, anterior: ProductoSupabaseDto, nuevo: ProductoEdicion) = withContext(Dispatchers.IO) {
-        val lista = _productosLocales ?: mutableListOf()
-        val idx = lista.indexOfFirst { it.id.jsonPrimitive.content == id }
-        if (idx != -1) {
-            val actualizado = lista[idx].copy(
-            nombre = nuevo.nombre.trim(),
-            descripcion = nuevo.descripcion.trim(),
-            precio = nuevo.precio,
-            unidades = nuevo.unidades,
-            color = nuevo.color.trim(),
-            imagen = nuevo.imagenUrl ?: lista[idx].imagen,
-            esDestacado = nuevo.destacado,
-            esTendencia = nuevo.tendencia,
-            esNuevo = nuevo.nuevo
-            )
-            lista[idx] = actualizado
-            _productosLocales = lista
-        }
-
-        // Intentar actualizar en Supabase con JsonObject
         try {
             val updateMap = buildJsonObject {
                 put("nombre", JsonPrimitive(nuevo.nombre.trim()))
@@ -198,7 +160,10 @@ class AdminRepository {
             client.from("catalogo_producto").update(updateMap) {
                 filter { eq("id", id.toLongOrNull() ?: id) }
             }
-        } catch (_: Exception) { }
+        } catch (error: Exception) {
+            throw IllegalStateException("No se pudo guardar el producto en Supabase: ${error.message ?: "revisa permisos y conexión"}", error)
+        }
+        _productosLocales = null
 
         val cambios = buildList {
             if (anterior.nombre != nuevo.nombre.trim()) add(CambioAdminDto("nombre", anterior.nombre, nuevo.nombre.trim()))
@@ -221,16 +186,14 @@ class AdminRepository {
     }
 
     suspend fun eliminarProducto(id: String, nombre: String) = withContext(Dispatchers.IO) {
-        val lista = _productosLocales ?: mutableListOf()
-        lista.removeAll { it.id.jsonPrimitive.content == id }
-        _productosLocales = lista
-
-        // Intentar eliminar en Supabase
         try {
             client.from("catalogo_producto").delete {
                 filter { eq("id", id.toLongOrNull() ?: id) }
             }
-        } catch (_: Exception) { }
+        } catch (error: Exception) {
+            throw IllegalStateException("No se pudo eliminar el producto en Supabase: ${error.message ?: "revisa permisos y conexión"}", error)
+        }
+        _productosLocales = null
 
         registrarEventoAuditoriaLocal(
         accion = "eliminar",
@@ -265,20 +228,20 @@ class AdminRepository {
         .take(50)
     }
 
-    private fun registrarEventoAuditoriaLocal(
+    private suspend fun registrarEventoAuditoriaLocal(
     accion: String,
     modelo: String,
     objetoId: String,
     objeto: String,
     cambios: List<CambioAdminDto>
-    ) {
+    ) = withContext(Dispatchers.IO) {
         val fechaIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault()).format(Date())
         val cambiosJson = buildJsonArray {
-            cambios.forEach { c ->
+            cambios.forEach { cambio ->
                 add(buildJsonObject {
-                    put("campo", JsonPrimitive(c.campo))
-                    put("antes", JsonPrimitive(c.antes))
-                    put("despues", JsonPrimitive(c.despues))
+                    put("campo", JsonPrimitive(cambio.campo))
+                    put("antes", JsonPrimitive(cambio.antes))
+                    put("despues", JsonPrimitive(cambio.despues))
                 })
             }
         }
@@ -286,14 +249,25 @@ class AdminRepository {
         val evento = EventoAdminDto(
         id = JsonPrimitive(System.currentTimeMillis().toString()),
         accion = accion,
-        aplicacion = "catalogo",
+        aplicacion = "mobile",
         modelo = modelo,
         objetoId = objetoId,
         objeto = objeto,
         cambios = cambiosJson,
         creada = fechaIso
         )
-        _historialLocal.add(0, evento)
+        try {
+            client.from("core_eventoauditoria").insert(buildJsonObject {
+                put("accion", JsonPrimitive(accion))
+                put("aplicacion", JsonPrimitive("mobile"))
+                put("modelo", JsonPrimitive(modelo))
+                put("objeto_id", JsonPrimitive(objetoId))
+                put("objeto", JsonPrimitive(objeto))
+                put("cambios", cambiosJson)
+            })
+        } catch (_: Exception) {
+            _historialLocal.add(0, evento)
+        }
     }
 }
 

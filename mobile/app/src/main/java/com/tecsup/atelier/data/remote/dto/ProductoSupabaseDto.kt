@@ -1,5 +1,7 @@
 package com.tecsup.atelier.data.remote.dto
 
+import android.net.Uri
+import com.tecsup.atelier.BuildConfig
 import com.tecsup.atelier.model.Categoria
 import com.tecsup.atelier.model.Producto
 import kotlinx.serialization.Serializable
@@ -61,10 +63,17 @@ val imagen: String? = null,
         calificacion = 0.0,
         cantidadResenas = 0,
         descripcion = descripcion,
-        imagenUrl = imagen?.let { ruta ->
-            val rutaRelativa = ruta.trimStart('/')
-            if (ruta.startsWith("https://") || ruta.startsWith("http://")) ruta
-            else "file:///android_asset/${rutaRelativa}"
+        imagenUrl = imagen?.trim()?.takeIf(String::isNotEmpty)?.let { ruta ->
+            when {
+                ruta.startsWith("https://", ignoreCase = true) || ruta.startsWith("http://", ignoreCase = true) -> ruta
+                ruta.startsWith("storage/v1/object/public/", ignoreCase = true) ->
+                    "${BuildConfig.SUPABASE_URL.trimEnd('/')}/${ruta.trimStart('/')}"
+                else -> {
+                    val rutaObjeto = ruta.trimStart('/').removePrefix("productos/")
+                    val rutaCodificada = rutaObjeto.split('/').joinToString("/") { Uri.encode(it) }
+                    "${BuildConfig.SUPABASE_URL.trimEnd('/')}/storage/v1/object/public/productos/$rutaCodificada"
+                }
+            }
         },
         esPopular = esDestacado || esTendencia,
         esNuevo = esNuevo,

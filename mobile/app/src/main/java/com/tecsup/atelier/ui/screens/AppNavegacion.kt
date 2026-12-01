@@ -52,6 +52,7 @@ import com.tecsup.atelier.ui.screens.inicio.HomeScreen
 import com.tecsup.atelier.ui.screens.pedido.OrdersScreen
 import com.tecsup.atelier.ui.screens.pedido.RastrearPedidoScreen
 import com.tecsup.atelier.ui.screens.perfil.ProfileScreen
+import com.tecsup.atelier.ui.modelo.CarritoManager
 import com.tecsup.atelier.ui.theme.AtelierTheme
 import kotlinx.coroutines.launch
 
@@ -173,6 +174,13 @@ fun AppNavegacion() {
                                 Rutas.Pedido.ruta -> OrdersScreen(
                                 alSeleccionarRastrear = { idPedido ->
                                     idPedidoRastreoSeleccionado = idPedido
+                                },
+                                alVolverAComprar = { pedido ->
+                                    pedido.items.forEach { item ->
+                                        CarritoManager.agregarProducto(item.producto, item.talla, item.cantidad)
+                                    }
+                                    rutaActual = Rutas.Inicio.ruta
+                                    mostrandoCarrito = true
                                 }
                                 )
                                 Rutas.IA.ruta -> AiAssistantScreen()

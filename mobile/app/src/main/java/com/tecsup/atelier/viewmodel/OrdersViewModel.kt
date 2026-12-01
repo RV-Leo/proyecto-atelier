@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 data class EstadoOrdersUi(
 val filtroSeleccionado: String = "Todos",
-val filtros: List<String> = listOf("Todos", "Recibidos", "En camino", "Entregados"),
+val filtros: List<String> = listOf("Todos", "Recibidos", "En preparación", "En camino", "Entregados", "Cancelados"),
 val pedidos: List<Pedido> = emptyList()
 ) {
     val pedidosFiltrados: List<Pedido>
