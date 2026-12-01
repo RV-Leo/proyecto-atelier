@@ -6,6 +6,7 @@ import com.tecsup.atelier.data.repository.AtelierRepository
 import com.tecsup.atelier.data.repository.AtelierRepositoryImpl
 import com.tecsup.atelier.model.Categoria
 import com.tecsup.atelier.model.Producto
+import com.tecsup.atelier.ui.modelo.FavoritosManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,12 +77,10 @@ private val atelierRepository: AtelierRepository = AtelierRepositoryImpl()
         _uiState.update { it.copy(textoBusqueda = query) }
     }
 
-    fun alternarFavorito(idProducto: String) {
-        _uiState.update { estado ->
-            val mapaActual = estado.favoritosMap.toMutableMap()
-            val estadoFavPrevio = mapaActual[idProducto] ?: false
-            mapaActual[idProducto] = !estadoFavPrevio
-            estado.copy(favoritosMap = mapaActual)
+    fun alternarFavorito(producto: Producto) {
+        val ahoraFavorito = FavoritosManager.alternar(producto)
+        _uiState.update {
+            it.copy(mensajeSnackbar = if (ahoraFavorito) "Añadido a favoritos: ${producto.nombre}" else "Quitado de favoritos")
         }
     }
 

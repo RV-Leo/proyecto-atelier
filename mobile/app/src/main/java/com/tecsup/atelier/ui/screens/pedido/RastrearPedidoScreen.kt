@@ -104,6 +104,28 @@ alVolver: () -> Unit = {}
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        if (pedido?.direccionEntrega.orEmpty().isNotBlank() || pedido?.metodoPago.orEmpty().isNotBlank()) {
+            Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    if (pedido?.direccionEntrega.orEmpty().isNotBlank()) {
+                        Text("Entrega en", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(pedido?.direccionEntrega.orEmpty(), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                    }
+                    if (pedido?.metodoPago.orEmpty().isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Método de pago", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(pedido?.metodoPago.orEmpty(), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         // Mapa Simulado Card - Color consistente Midnight Slate
         Card(
         shape = RoundedCornerShape(22.dp),

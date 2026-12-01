@@ -17,7 +17,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,7 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.R
 import com.tecsup.atelier.model.ItemCarrito
+import com.tecsup.atelier.model.MetodoPago
+import com.tecsup.atelier.model.TipoPago
 import com.tecsup.atelier.ui.modelo.CarritoManager
+import com.tecsup.atelier.ui.modelo.DireccionesManager
+import com.tecsup.atelier.ui.modelo.MetodosPagoManager
+import com.tecsup.atelier.ui.screens.perfil.DialogoDireccion
+import com.tecsup.atelier.ui.screens.perfil.DialogoMetodoPago
 import com.tecsup.atelier.ui.modelo.PedidosManager
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
@@ -54,7 +63,20 @@ fun ConfirmacionPedidoScreen(
 alVolver: () -> Unit = {},
 alCompletarPedido: () -> Unit = {}
 ) {
-    var metodoPagoSeleccionado by remember { mutableStateOf("Tarjeta") }
+    val direcciones by DireccionesManager.direcciones.collectAsState()
+    val metodosGuardados by MetodosPagoManager.metodos.collectAsState()
+    var idDireccionElegida by remember { mutableStateOf<String?>(null) }
+    var idMetodoElegido by remember { mutableStateOf<String?>(null) }
+    var eligiendoDireccion by remember { mutableStateOf(false) }
+    var eligiendoMetodo by remember { mutableStateOf(false) }
+    var agregandoDireccion by remember { mutableStateOf(false) }
+    var agregandoMetodo by remember { mutableStateOf(false) }
+    var mostrarFaltaDireccion by remember { mutableStateOf(false) }
+    val direccionSeleccionada = direcciones.firstOrNull { it.id == idDireccionElegida }
+        ?: direcciones.firstOrNull { it.esPrincipal } ?: direcciones.firstOrNull()
+    val metodosDisponibles = metodosGuardados + MetodoPago.CONTRAENTREGA
+    val metodoSeleccionado = metodosDisponibles.firstOrNull { it.id == idMetodoElegido }
+        ?: metodosGuardados.firstOrNull { it.esPrincipal } ?: metodosGuardados.firstOrNull() ?: MetodoPago.CONTRAENTREGA
     var pedidoExitoso by remember { mutableStateOf(false) }
     var idPedidoCreado by remember { mutableStateOf<String?>(null) }
 
@@ -97,7 +119,7 @@ alCompletarPedido: () -> Unit = {}
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                text = "Tu pedido se agregó a Mis Pedidos. El pago se coordina por separado.",
+                text = "Tu pedido se agregó a Mis Pedidos con la dirección y el método de pago elegidos. El cobro se coordina por separado.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 22.sp
@@ -173,20 +195,30 @@ alCompletarPedido: () -> Unit = {}
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().clickable {
+                    if (direcciones.isEmpty()) agregandoDireccion = true else eligiendoDireccion = true
+                }
                 ) {
                     Row(
-                    modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Dirección no seleccionada", fontWeight = FontWeight.Bold)
-                            Text("Agrega una dirección en tu perfil para continuar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (direccionSeleccionada == null) {
+                                Text("Dirección no seleccionada", fontWeight = FontWeight.Bold)
+                                Text(
+                                "Toca para agregar una dirección y continuar.",
+                                fontSize = 12.sp,
+                                color = if (mostrarFaltaDireccion) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text(direccionSeleccionada.alias, fontWeight = FontWeight.Bold)
+                                Text(direccionSeleccionada.resumen(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${direccionSeleccionada.destinatario} · ${direccionSeleccionada.telefono}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        Text("Cambiar", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(if (direccionSeleccionada == null) "Agregar" else "Cambiar", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
 
@@ -200,33 +232,22 @@ alCompletarPedido: () -> Unit = {}
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().clickable { eligiendoMetodo = true }
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        OpcionPagoRow(
-                        titulo = "Tarjeta Visa / Mastercard",
-                        subtitulo = "Selecciona tu método de pago",
-                        seleccionado = metodoPagoSeleccionado == "Tarjeta",
-                        alSeleccionar = { metodoPagoSeleccionado = "Tarjeta" }
-                        )
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                        OpcionPagoRow(
-                        titulo = "Yape / Plin",
-                        subtitulo = "Pago rápido por código QR o celular",
-                        seleccionado = metodoPagoSeleccionado == "Yape",
-                        alSeleccionar = { metodoPagoSeleccionado = "Yape" }
-                        )
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                        OpcionPagoRow(
-                        titulo = "Pago Contraentrega",
-                        subtitulo = "Paga en efectivo al recibir tu pedido",
-                        seleccionado = metodoPagoSeleccionado == "Efectivo",
-                        alSeleccionar = { metodoPagoSeleccionado = "Efectivo" }
-                        )
+                    Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(metodoSeleccionado.detalle.takeIf { metodoSeleccionado.tipo != TipoPago.CONTRAENTREGA } ?: metodoSeleccionado.titulo, fontWeight = FontWeight.Bold)
+                            Text(
+                            if (metodoSeleccionado.tipo == TipoPago.CONTRAENTREGA) metodoSeleccionado.detalle else "Método guardado en tu cuenta",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text("Cambiar", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
 
@@ -273,9 +294,16 @@ alCompletarPedido: () -> Unit = {}
                 Box(modifier = Modifier.padding(20.dp)) {
                     Button(
                     onClick = {
+                        if (direccionSeleccionada == null) {
+                            mostrarFaltaDireccion = true
+                            agregandoDireccion = true
+                            return@Button
+                        }
                         val pedido = PedidosManager.crearDesdeCarrito(
                         items = CarritoManager.items.value,
-                        total = total
+                        total = total,
+                        direccionEntrega = "${direccionSeleccionada.alias}: ${direccionSeleccionada.resumen()} (${direccionSeleccionada.destinatario}, ${direccionSeleccionada.telefono})",
+                        metodoPago = metodoSeleccionado.detalle.takeIf { metodoSeleccionado.tipo != TipoPago.CONTRAENTREGA } ?: metodoSeleccionado.titulo
                         )
                         if (pedido != null) {
                             idPedidoCreado = pedido.id
@@ -295,6 +323,60 @@ alCompletarPedido: () -> Unit = {}
                 }
             }
         }
+    }
+
+    if (eligiendoDireccion) {
+        AlertDialog(
+        onDismissRequest = { eligiendoDireccion = false },
+        title = { Text("Elige una dirección") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                direcciones.forEach { d ->
+                    OpcionPagoRow(
+                    titulo = d.alias + if (d.esPrincipal) " (principal)" else "",
+                    subtitulo = d.resumen(),
+                    seleccionado = d.id == direccionSeleccionada?.id,
+                    alSeleccionar = { idDireccionElegida = d.id; eligiendoDireccion = false }
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { eligiendoDireccion = false; agregandoDireccion = true }) { Text("+ Nueva dirección") } },
+        dismissButton = { TextButton(onClick = { eligiendoDireccion = false }) { Text("Cerrar") } }
+        )
+    }
+    if (agregandoDireccion) {
+        DialogoDireccion(
+        inicial = null,
+        alGuardar = { idDireccionElegida = DireccionesManager.guardar(it); agregandoDireccion = false; mostrarFaltaDireccion = false },
+        alCancelar = { agregandoDireccion = false }
+        )
+    }
+    if (eligiendoMetodo) {
+        AlertDialog(
+        onDismissRequest = { eligiendoMetodo = false },
+        title = { Text("Elige cómo pagar") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                metodosDisponibles.forEach { m ->
+                    OpcionPagoRow(
+                    titulo = m.detalle.takeIf { m.tipo != TipoPago.CONTRAENTREGA } ?: m.titulo,
+                    subtitulo = if (m.tipo == TipoPago.CONTRAENTREGA) m.detalle else m.titulo,
+                    seleccionado = m.id == metodoSeleccionado.id,
+                    alSeleccionar = { idMetodoElegido = m.id; eligiendoMetodo = false }
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { eligiendoMetodo = false; agregandoMetodo = true }) { Text("+ Nuevo método") } },
+        dismissButton = { TextButton(onClick = { eligiendoMetodo = false }) { Text("Cerrar") } }
+        )
+    }
+    if (agregandoMetodo) {
+        DialogoMetodoPago(
+        alGuardar = { idMetodoElegido = MetodosPagoManager.guardar(it); agregandoMetodo = false },
+        alCancelar = { agregandoMetodo = false }
+        )
     }
 }
 

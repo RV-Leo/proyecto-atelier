@@ -36,7 +36,12 @@ object PedidosManager {
         }
     }
 
-    fun crearDesdeCarrito(items: List<ItemCarrito>, total: Double): Pedido? {
+    fun crearDesdeCarrito(
+        items: List<ItemCarrito>,
+        total: Double,
+        direccionEntrega: String = "",
+        metodoPago: String = ""
+    ): Pedido? {
         if (items.isEmpty()) return null
 
         val ahora = System.currentTimeMillis()
@@ -46,7 +51,9 @@ object PedidosManager {
             resumenProductos = items.joinToString { "${it.cantidad}x ${it.producto.nombre}" },
             total = total,
             items = items.toList(),
-            historial = listOf(EventoEstadoPedido("Recibido", fechaHoraActual()))
+            historial = listOf(EventoEstadoPedido("Recibido", fechaHoraActual())),
+            direccionEntrega = direccionEntrega,
+            metodoPago = metodoPago
         )
         _pedidos.update { listOf(pedido) + it }
         persistir()

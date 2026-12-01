@@ -5,6 +5,7 @@ import com.tecsup.atelier.data.repository.AtelierRepository
 import com.tecsup.atelier.data.repository.AtelierRepositoryImpl
 import com.tecsup.atelier.model.Producto
 import com.tecsup.atelier.model.VarianteColor
+import com.tecsup.atelier.ui.modelo.FavoritosManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +35,7 @@ private val atelierRepository: AtelierRepository = AtelierRepositoryImpl()
         _uiState.update {
             it.copy(
             producto = producto,
-            esFavorito = producto.esFavorito,
+            esFavorito = FavoritosManager.esFavorito(producto.id),
             tallaSeleccionada = "M",
             colorSeleccionadoIndice = 0,
             anguloFotoIndice = 0,
@@ -45,7 +46,9 @@ private val atelierRepository: AtelierRepository = AtelierRepositoryImpl()
     }
 
     fun alternarFavorito() {
-        _uiState.update { it.copy(esFavorito = !it.esFavorito) }
+        val producto = _uiState.value.producto ?: return
+        val ahora = FavoritosManager.alternar(producto)
+        _uiState.update { it.copy(esFavorito = ahora) }
     }
 
     fun seleccionarTalla(talla: String) {

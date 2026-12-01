@@ -69,6 +69,9 @@ esModoOscuro: Boolean = false,
 alAlternarModoOscuro: (Boolean) -> Unit = {},
 alAbrirLogin: () -> Unit = {},
 alAbrirAdmin: () -> Unit = {},
+alAbrirFavoritos: () -> Unit = {},
+alAbrirDirecciones: () -> Unit = {},
+alAbrirPagos: () -> Unit = {},
 usuarioAutenticado: UsuarioSesion? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -143,6 +146,33 @@ usuarioAutenticado: UsuarioSesion? = null
 
                 TextButton(onClick = { mostrandoDialogoEditarDatos = true }) {
                     Text("Editar", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Mis compras: favoritos, direcciones y pagos
+        val favoritosGuardados by com.tecsup.atelier.ui.modelo.FavoritosManager.favoritos.collectAsState()
+        val direccionesGuardadas by com.tecsup.atelier.ui.modelo.DireccionesManager.direcciones.collectAsState()
+        val metodosGuardados by com.tecsup.atelier.ui.modelo.MetodosPagoManager.metodos.collectAsState()
+        Column {
+            Text(
+            text = "Mis Compras",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    FilaOpcionPerfil("Mis Favoritos", if (favoritosGuardados.isEmpty()) "Guarda las prendas que te gustan" else "${favoritosGuardados.size} prenda(s) guardada(s)", alAbrirFavoritos)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    FilaOpcionPerfil("Direcciones de Envío", if (direccionesGuardadas.isEmpty()) "Agrega dónde recibir tus pedidos" else "${direccionesGuardadas.size} dirección(es) guardada(s)", alAbrirDirecciones)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    FilaOpcionPerfil("Métodos de Pago", if (metodosGuardados.isEmpty()) "Tarjetas, Yape / Plin y contraentrega" else "${metodosGuardados.size} método(s) guardado(s)", alAbrirPagos)
                 }
             }
         }
@@ -355,6 +385,24 @@ usuarioAutenticado: UsuarioSesion? = null
             TextButton(onClick = { mostrandoDialogoCambiarPass = false }) { Text("Cancelar") }
         }
         )
+    }
+}
+
+@Composable
+private fun FilaOpcionPerfil(titulo: String, subtitulo: String, alPulsar: () -> Unit) {
+    Row(
+    modifier = Modifier
+    .fillMaxWidth()
+    .clickable(onClick = alPulsar)
+    .padding(horizontal = 16.dp, vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(titulo, fontWeight = FontWeight.Medium)
+            Text(subtitulo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

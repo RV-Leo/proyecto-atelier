@@ -51,6 +51,9 @@ import com.tecsup.atelier.ui.screens.ia.AiAssistantScreen
 import com.tecsup.atelier.ui.screens.inicio.HomeScreen
 import com.tecsup.atelier.ui.screens.pedido.OrdersScreen
 import com.tecsup.atelier.ui.screens.pedido.RastrearPedidoScreen
+import com.tecsup.atelier.ui.screens.perfil.DireccionesScreen
+import com.tecsup.atelier.ui.screens.perfil.FavoritosScreen
+import com.tecsup.atelier.ui.screens.perfil.MetodosPagoScreen
 import com.tecsup.atelier.ui.screens.perfil.ProfileScreen
 import com.tecsup.atelier.ui.modelo.CarritoManager
 import com.tecsup.atelier.ui.theme.AtelierTheme
@@ -71,6 +74,7 @@ fun AppNavegacion() {
     var idPedidoRastreoSeleccionado by remember { mutableStateOf<String?>(null) }
     var mostrandoCarrito by remember { mutableStateOf(false) }
     var mostrandoCheckout by remember { mutableStateOf(false) }
+    var subPantallaPerfil by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(authRepository) {
         runCatching { authRepository.restaurarSesion() }
@@ -101,7 +105,7 @@ fun AppNavegacion() {
             modifier = Modifier.fillMaxSize(),
             bottomBar = {
                 // Ocultar la barra flotante al estar en vista de Detalle, Carrito, Checkout o Rastreo
-                if (productoSeleccionado == null && idPedidoRastreoSeleccionado == null && !mostrandoCarrito && !mostrandoCheckout && !mostrandoAdmin) {
+                if (productoSeleccionado == null && idPedidoRastreoSeleccionado == null && !mostrandoCarrito && !mostrandoCheckout && !mostrandoAdmin && subPantallaPerfil == null) {
                     FlotanteBarraNavegacion(
                     rutaActual = rutaActual,
                     alSeleccionarRuta = { rutaActual = it }
@@ -154,6 +158,18 @@ fun AppNavegacion() {
                             }
                             )
                         }
+                        subPantallaPerfil == "favoritos" -> FavoritosScreen(
+                        alVolver = { subPantallaPerfil = null },
+                        alSeleccionarProducto = { productoSeleccionado = it }
+                        )
+                        subPantallaPerfil == "direcciones" -> DireccionesScreen(
+                        alVolver = { subPantallaPerfil = null },
+                        nombreUsuario = usuarioAutenticado?.nombre.orEmpty()
+                        )
+                        subPantallaPerfil == "pagos" -> MetodosPagoScreen(
+                        alVolver = { subPantallaPerfil = null },
+                        nombreUsuario = usuarioAutenticado?.nombre.orEmpty()
+                        )
                         idPedidoRastreoSeleccionado != null -> {
                             RastrearPedidoScreen(
                             idPedido = idPedidoRastreoSeleccionado!!,
@@ -203,6 +219,9 @@ fun AppNavegacion() {
                                 mostrandoAdmin = false
                                 mostrandoLogin = true
                             },
+                                alAbrirFavoritos = { subPantallaPerfil = "favoritos" },
+                                alAbrirDirecciones = { subPantallaPerfil = "direcciones" },
+                                alAbrirPagos = { subPantallaPerfil = "pagos" },
                                 usuarioAutenticado = usuarioAutenticado
                                 )
                             }

@@ -67,6 +67,7 @@ alAbrirPerfil: () -> Unit = {},
 alAbrirIaAssistant: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val favoritosGuardados by com.tecsup.atelier.ui.modelo.FavoritosManager.favoritos.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     uiState.mensajeSnackbar?.let { mensaje ->
@@ -210,11 +211,11 @@ alAbrirIaAssistant: () -> Unit = {}
                 }
             } else {
                 items(uiState.productosFiltrados, key = { it.id }) { producto ->
-                    val esFav = uiState.favoritosMap[producto.id] ?: false
+                    val esFav = favoritosGuardados.any { it.id == producto.id }
                     TarjetaProductoAtelier(
                     producto = producto,
                     esFavorito = esFav,
-                    alAlternarFavorito = { viewModel.alternarFavorito(producto.id) },
+                    alAlternarFavorito = { viewModel.alternarFavorito(producto) },
                     alAgregarAlCarrito = { viewModel.agregarAlCarrito(producto) },
                     alHacerClic = { alSeleccionarProducto(producto) }
                     )
