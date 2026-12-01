@@ -252,6 +252,15 @@ p { margin: 0 0 1rem; }
 .carta-nombre { font-weight: 650; color: var(--marino); font-size: 1.02rem; line-height: 1.3; }
 .carta-descripcion { color: var(--gris-texto); font-size: 0.9rem; flex: 1; }
 .carta-pie { display: flex; align-items: center; justify-content: space-between; margin-top: 0.4rem; }
+.carta-enlace { display: flex; flex: 1; flex-direction: column; color: inherit; text-decoration: none; }
+.producto-coleccion-form { display: flex; align-items: center; gap: .55rem; padding: 0 1.1rem 1.1rem; }
+.producto-coleccion-form select, .producto-coleccion-detalle select { min-width: 0; flex: 1; min-height: 42px; padding: .55rem .75rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--blanco); color: var(--negro-suave); font: 400 .88rem var(--fuente); }
+.producto-coleccion-vacia { justify-content: space-between; color: var(--gris-texto); font-size: .86rem; }
+.producto-coleccion-vacia a { color: var(--marino); font-weight: 700; }
+.producto-coleccion-detalle { display: grid; gap: .55rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--borde); }
+.producto-coleccion-detalle label { color: var(--negro-suave); font-size: .9rem; font-weight: 700; }
+.producto-coleccion-detalle > div { display: flex; gap: .55rem; }
+.producto-coleccion-error { margin-top: 1rem; color: var(--gris-texto); font-size: .9rem; }
 .carta-precio { font-weight: 700; color: var(--marino); font-size: 1.05rem; }
 .carta-accion { color: var(--gris-texto); display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; }
 .carta-accion:hover { color: var(--marino); }

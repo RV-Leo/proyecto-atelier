@@ -15,6 +15,11 @@ urlpatterns = [
     path('perfil/', views.perfil, name='perfil'),
     path('favorito/<int:producto_id>/alternar/', views.favorito_alternar, name='favorito_alternar'),
     path('colecciones/nueva/', views.coleccion_nueva, name='coleccion_nueva'),
+    path(
+        'colecciones/agregar-producto/',
+        views.coleccion_agregar_producto_seleccion,
+        name='coleccion_agregar_producto_seleccion',
+    ),
     path('colecciones/<slug:slug>/', views.coleccion_detalle, name='coleccion_detalle'),
     path(
         'colecciones/<slug:slug>/agregar-producto/',

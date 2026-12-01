@@ -61,6 +61,25 @@
                 {% endif %}
               </div>
             {% endif %}
+            {% if user.is_authenticated and colecciones_usuario %}
+              <form class="producto-coleccion-detalle" method="post" action="{% url 'cuentas:coleccion_agregar_producto_seleccion' %}">
+                {% csrf_token %}
+                <input type="hidden" name="producto_id" value="{{ producto.pk }}">
+                <input type="hidden" name="next" value="{{ url_catalogo_actual|default:request.get_full_path }}">
+                <label for="coleccion-detalle">Guardar este producto en una colección</label>
+                <div>
+                  <select id="coleccion-detalle" name="coleccion_slug" required>
+                    <option value="">Selecciona una colección…</option>
+                    {% for coleccion in colecciones_usuario %}
+                      <option value="{{ coleccion.slug }}">{{ coleccion.nombre }}</option>
+                    {% endfor %}
+                  </select>
+                  <button class="btn btn-suave" type="submit">Añadir</button>
+                </div>
+              </form>
+            {% elif user.is_authenticated and error_colecciones %}
+              <p class="producto-coleccion-error" role="status">No pudimos cargar tus colecciones. Inténtalo de nuevo en un momento.</p>
+            {% endif %}
           </div>
         </div>
 

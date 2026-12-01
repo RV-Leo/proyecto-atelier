@@ -2,6 +2,7 @@
 
 import shutil
 import tempfile
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -14,10 +15,52 @@ from catalogo.models import Material
 from .models import Conversacion, Mensaje, PropuestaDiseno
 from .ia_gateway import PuenteIAError
 from .services import DisenoService
+from .repositories import DisenadorRepository
 from .servicios import ProveedorDemo, obtener_proveedor
 
 Usuario = get_user_model()
 MEDIA_TEMPORAL = tempfile.mkdtemp()
+
+
+class DisenadorApiRepositoryTests(TestCase):
+    """Los diseños guardados en Spring/Supabase se recuperan por propietario."""
+
+    def test_lista_propuestas_mapea_los_disenos_del_usuario(self):
+        usuario = SimpleNamespace(get_username=lambda: 'clienta', pk=7)
+        filas = [{
+            'clave': '12',
+            'datos': {
+                'django_id': 12,
+                'prompt': 'Vestido azul de lino',
+                'tipo_prenda': 'vestido',
+                'estilo': 'minimalista',
+                'imagen': 'disenos/vestido-azul.png',
+                'creada': '2026-11-30T18:00:00+00:00',
+            },
+        }]
+        with patch('disenador.repositories.api_cliente.listar_datos_web', return_value=filas) as listar:
+            propuestas = DisenadorRepository().propuestas_usuario(usuario)
+
+        listar.assert_called_once_with('diseno', 'clienta')
+        self.assertEqual(len(propuestas), 1)
+        self.assertEqual(propuestas[0].pk, 12)
+        self.assertEqual(propuestas[0].prompt, 'Vestido azul de lino')
+
+    def test_crear_propuesta_la_guarda_en_spring_con_el_propietario(self):
+        usuario = SimpleNamespace(get_username=lambda: 'clienta', pk=7)
+        conversacion = SimpleNamespace(pk=4)
+        with patch('disenador.repositories.api_cliente.listar_datos_web', return_value=[]), \
+                patch('disenador.repositories.api_cliente.guardar_dato_web') as guardar:
+            propuesta = DisenadorRepository().crear_propuesta(
+                usuario=usuario, conversacion=conversacion,
+                prompt='Vestido azul de lino', tipo_prenda='vestido',
+            )
+
+        guardar.assert_called_once()
+        recurso, propietario, clave, datos = guardar.call_args.args
+        self.assertEqual((recurso, propietario, clave), ('diseno', 'clienta', '1'))
+        self.assertEqual(datos['prompt'], 'Vestido azul de lino')
+        self.assertEqual(propuesta.prompt, 'Vestido azul de lino')
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, AI_PROVEEDOR='demo')

@@ -1,31 +1,57 @@
 {% load static %}
 {% comment %}Tarjeta de prenda reutilizable en catálogo e inicio.{% endcomment %}
-<a href="{{ producto.get_absolute_url }}" class="carta revelar" style="--order: {{ forloop.counter }}">
-  <div class="carta-imagen">
-    <div class="carta-insignia">
-      {% if producto.estado_visual == 'agotado' %}
-        <span class="insignia insignia-agotado">Agotado</span>
-      {% elif producto.estado_visual == 'tendencia' %}
-        <span class="insignia insignia-tendencia">Tendencia</span>
-      {% elif producto.estado_visual == 'nuevo' %}
-        <span class="insignia insignia-nuevo">Nuevo</span>
+<article class="carta revelar" style="--order: {{ forloop.counter }}">
+  <a href="{{ producto.get_absolute_url }}" class="carta-enlace">
+    <div class="carta-imagen">
+      <div class="carta-insignia">
+        {% if producto.estado_visual == 'agotado' %}
+          <span class="insignia insignia-agotado">Agotado</span>
+        {% elif producto.estado_visual == 'tendencia' %}
+          <span class="insignia insignia-tendencia">Tendencia</span>
+        {% elif producto.estado_visual == 'nuevo' %}
+          <span class="insignia insignia-nuevo">Nuevo</span>
+        {% endif %}
+      </div>
+      {% if producto.imagen %}
+        <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}" loading="lazy">
+      {% else %}
+        <img src="{% static 'img/placeholder.svg' %}" alt="{{ producto.nombre }}" loading="lazy">
       {% endif %}
     </div>
-    {% if producto.imagen %}
-      <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}" loading="lazy">
-    {% else %}
-      <img src="{% static 'img/placeholder.svg' %}" alt="{{ producto.nombre }}" loading="lazy">
-    {% endif %}
-  </div>
-  <div class="carta-cuerpo">
-    <span class="carta-categoria">{{ producto.get_tipo_display }}</span>
-    <h3 class="carta-nombre">{{ producto.nombre }}</h3>
-    <p class="carta-descripcion">{{ producto.descripcion|truncatewords:14 }}</p>
-    <div class="carta-pie">
-      <span class="carta-precio" style="font-size:.85rem;color:var(--gris-texto)">
-        {% if producto.tela %}{{ producto.tela }}{% else %}Ficha de diseño{% endif %}
-      </span>
-      <span class="carta-accion">Ver más →</span>
+    <div class="carta-cuerpo">
+      <span class="carta-categoria">{{ producto.get_tipo_display }}</span>
+      <h3 class="carta-nombre">{{ producto.nombre }}</h3>
+      <p class="carta-descripcion">{{ producto.descripcion|truncatewords:14 }}</p>
+      <div class="carta-pie">
+        <span class="carta-precio" style="font-size:.85rem;color:var(--gris-texto)">
+          {% if producto.tela %}{{ producto.tela }}{% else %}Ficha de diseño{% endif %}
+        </span>
+        <span class="carta-accion">Ver más →</span>
+      </div>
     </div>
-  </div>
-</a>
+  </a>
+  {% if user.is_authenticated and mostrar_accion_coleccion and colecciones_usuario %}
+    <form class="producto-coleccion-form" method="post" action="{% url 'cuentas:coleccion_agregar_producto_seleccion' %}">
+      {% csrf_token %}
+      <input type="hidden" name="producto_id" value="{{ producto.pk }}">
+      <input type="hidden" name="next" value="{{ url_catalogo_actual|default:request.get_full_path }}">
+      <label class="sr-only" for="coleccion-{{ producto.pk }}">Elegir colección para {{ producto.nombre }}</label>
+      <select id="coleccion-{{ producto.pk }}" name="coleccion_slug" required aria-label="Colección para {{ producto.nombre }}">
+        <option value="">Añadir a colección…</option>
+        {% for coleccion in colecciones_usuario %}
+          <option value="{{ coleccion.slug }}">{{ coleccion.nombre }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-suave btn-compacto" type="submit">Añadir</button>
+    </form>
+  {% elif user.is_authenticated and mostrar_accion_coleccion and error_colecciones %}
+    <div class="producto-coleccion-form producto-coleccion-vacia">
+      <span>No pudimos cargar tus colecciones.</span>
+    </div>
+  {% elif user.is_authenticated and mostrar_accion_coleccion %}
+    <div class="producto-coleccion-form producto-coleccion-vacia">
+      <span>Aún no tienes colecciones.</span>
+      <a href="{% url 'cuentas:coleccion_nueva' %}">Crear colección</a>
+    </div>
+  {% endif %}
+</article>

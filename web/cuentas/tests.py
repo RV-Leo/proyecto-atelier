@@ -2,14 +2,18 @@
 
 from django.contrib.auth import authenticate, get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from catalogo.models import Categoria, Producto
 from core.permisos import GRUPO_ADMINISTRADORES, es_administrador
 from disenador.models import PropuestaDiseno
 
 from .models import Coleccion, Favorito, Perfil
+from .repositories import CuentasRepository
+from .services import CuentasService
 
 Usuario = get_user_model()
 
@@ -273,6 +277,92 @@ class ColeccionTests(TestCase):
         coleccion = Coleccion.objects.create(nombre='Borrar', usuario=self.usuario)
         self.client.post(reverse('cuentas:coleccion_eliminar', args=[coleccion.slug]))
         self.assertFalse(Coleccion.objects.filter(pk=coleccion.pk).exists())
+
+
+class CuentasApiRepositoryTests(TestCase):
+    """Favoritos y colecciones se guardan en Spring/Supabase, no en SQLite."""
+
+    def test_favorito_se_guarda_y_se_lee_con_el_propietario(self):
+        usuario = SimpleNamespace(get_username=lambda: 'clienta')
+        producto = SimpleNamespace(pk=28, nombre='Vestido de lino')
+        with patch('cuentas.repositories.api_cliente.obtener_dato_web', return_value=None) as obtener, \
+                patch('cuentas.repositories.api_cliente.guardar_dato_web') as guardar:
+            favorito, creado = CuentasRepository().favorito(usuario, producto)
+
+        self.assertTrue(creado)
+        self.assertEqual(favorito.clave, '28')
+        obtener.assert_called_once_with('favorito', 'clienta', '28')
+        args = guardar.call_args.args
+        self.assertEqual(args[:3], ('favorito', 'clienta', '28'))
+        self.assertEqual(args[3]['producto_id'], 28)
+
+    def test_lista_favoritos_se_filtra_por_el_usuario(self):
+        usuario = SimpleNamespace(get_username=lambda: 'clienta')
+        filas = [{'clave': '28', 'datos': {'producto_id': 28}}]
+        with patch('cuentas.repositories.api_cliente.listar_datos_web', return_value=filas) as listar:
+            self.assertEqual(CuentasRepository().favoritas_usuario(usuario), filas)
+        listar.assert_called_once_with('favorito', 'clienta')
+
+    def test_colecciones_se_filtran_por_el_usuario(self):
+        usuario = SimpleNamespace(get_username=lambda: 'clienta')
+        filas = [{'clave': 'capsula', 'datos': {
+            'slug': 'capsula', 'nombre': 'Mi cápsula', 'productos_ids': [],
+        }}]
+        with patch('cuentas.repositories.api_cliente.listar_datos_web', return_value=filas) as listar:
+            colecciones = CuentasRepository().colecciones_usuario(usuario)
+        listar.assert_called_once_with('coleccion', 'clienta')
+        self.assertEqual([(c.slug, c.nombre) for c in colecciones], [('capsula', 'Mi cápsula')])
+
+    def test_agregar_producto_a_coleccion_conserva_y_guarda_ids(self):
+        usuario = SimpleNamespace(get_username=lambda: 'clienta')
+        coleccion = SimpleNamespace(usuario=usuario, slug='capsula')
+        producto = SimpleNamespace(pk=28)
+        datos = {'slug': 'capsula', 'nombre': 'Mi cápsula', 'productos_ids': [7]}
+        with patch('cuentas.repositories.api_cliente.obtener_dato_web', return_value=datos), \
+                patch('cuentas.repositories.api_cliente.guardar_dato_web') as guardar, \
+                patch('cuentas.repositories.api_cliente.producto_catalogo_por_id',
+                      side_effect=lambda pk: SimpleNamespace(pk=pk)):
+            CuentasRepository().agregar_producto_a_coleccion(coleccion, producto)
+
+        guardar.assert_called_once()
+        recurso, propietario, clave, guardados = guardar.call_args.args
+        self.assertEqual((recurso, propietario, clave), ('coleccion', 'clienta', 'capsula'))
+        self.assertEqual(guardados['productos_ids'], [7, 28])
+
+    def test_selector_del_catalogo_agrega_producto_a_coleccion_elegida(self):
+        usuario = Usuario.objects.create_user('clienta-selector', password='clave-segura-123')
+        self.client.login(username=usuario.username, password='clave-segura-123')
+        coleccion = SimpleNamespace(slug='capsula', nombre='Mi cápsula')
+        producto = SimpleNamespace(nombre='Vestido de lino')
+        with patch('cuentas.views.servicio_cuentas.agregar_producto', return_value=(coleccion, producto)) as agregar:
+            respuesta = self.client.post(
+                reverse('cuentas:coleccion_agregar_producto_seleccion'),
+                {'coleccion_slug': 'capsula', 'producto_id': '28', 'next': '/catalogo/'},
+            )
+        agregar.assert_called_once_with(usuario, 'capsula', '28')
+        self.assertRedirects(respuesta, '/catalogo/', fetch_redirect_response=False)
+
+
+class PanelClienteMetricasTests(SimpleTestCase):
+    def test_panel_refleja_favoritos_colecciones_y_disenos_del_repositorio(self):
+        usuario = SimpleNamespace(
+            get_username=lambda: 'clienta', get_short_name=lambda: 'Cliente'
+        )
+        repo = Mock()
+        repo.perfil.return_value = SimpleNamespace(nombre_artistico='')
+        repo.colecciones_usuario.return_value = [SimpleNamespace(nombre='Cápsula')]
+        repo.propuestas_usuario.return_value = [SimpleNamespace(pk=12)]
+        repo.propuestas_favoritas.return_value = []
+        repo.favoritos_con_producto.return_value = [SimpleNamespace(producto=SimpleNamespace(pk=28))]
+        repo.favoritas_usuario.return_value = [{'clave': '28', 'datos': {'producto_id': 28}}]
+        repo.tendencias_activas.return_value = []
+        repo.productos_recomendados.return_value = []
+
+        contexto = CuentasService(repo).panel_cliente(usuario)
+
+        self.assertEqual(contexto['total_favoritos'], 1)
+        self.assertEqual(contexto['total_colecciones'], 1)
+        self.assertEqual(contexto['total_propuestas'], 1)
 
 
 class SeparacionDeExperienciasTests(TestCase):

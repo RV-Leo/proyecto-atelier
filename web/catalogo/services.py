@@ -83,6 +83,9 @@ class CatalogoService:
                 p for p in pagina_relacionados.object_list if p.id != producto.id
             ][:4],
             'es_favorito': es_favorito,
+            # La ficha solo ofrece guardar productos que tienen un ID válido
+            # en el catálogo de Spring/Supabase.
+            'favoritos_disponibles': bool(getattr(producto, 'pk', None)),
         }
 
     def inventario(self, filtros):

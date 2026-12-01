@@ -147,11 +147,25 @@ def coleccion_detalle(request, slug):
 @require_POST
 def coleccion_agregar_producto(request, slug):
     """Agrega un producto a una colección propia del usuario."""
+    return _agregar_producto_a_coleccion(request, slug)
+
+
+@login_required
+@require_POST
+def coleccion_agregar_producto_seleccion(request):
+    """Agrega un producto a la colección elegida en el catálogo."""
+    return _agregar_producto_a_coleccion(request, request.POST.get('coleccion_slug', ''))
+
+
+def _agregar_producto_a_coleccion(request, slug):
     coleccion, producto = servicio_cuentas.agregar_producto(
         request.user, slug, request.POST.get('producto_id')
     )
     messages.success(request, f'"{producto.nombre}" se añadió a "{coleccion.nombre}".')
-    return redirect(request.POST.get('next') or 'cuentas:coleccion_detalle', slug=coleccion.slug)
+    destino = _destino_seguro(request, request.POST.get('next'))
+    if destino:
+        return redirect(destino)
+    return redirect('cuentas:coleccion_detalle', slug=coleccion.slug)
 
 
 @login_required

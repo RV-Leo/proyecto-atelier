@@ -1,5 +1,6 @@
 """Pruebas del catálogo: modelos locales, vistas sobre la API y cliente HTTP."""
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import requests
@@ -9,6 +10,7 @@ from django.urls import reverse
 
 from . import api_cliente
 from .api_cliente import ApiNoDisponible, Material, Pagina, Paginador, Prenda
+from .management.commands.sincronizar_catalogo_supabase import _payload_producto
 from .models import Categoria, Material as MaterialLocal, Producto
 
 
@@ -163,6 +165,17 @@ class VistasTests(TestCase):
         self.assertContains(respuesta, 'Analizada')
         self.assertContains(respuesta, 'lino')
 
+    def test_detalle_muestra_accion_para_guardar_favorito(self):
+        usuario = get_user_model().objects.create_user(
+            'clienta-favoritos', password='clave-segura-123'
+        )
+        self.client.login(username=usuario.username, password='clave-segura-123')
+        with patch('catalogo.services.CatalogoRepository.es_favorito', return_value=False), \
+                patch('cuentas.repositories.CuentasRepository.colecciones_usuario', return_value=[]):
+            respuesta = self.client.get(reverse('catalogo:detalle', args=[self.prenda.slug]))
+        self.assertContains(respuesta, 'Guardar en favoritos')
+        self.assertContains(respuesta, reverse('cuentas:favorito_alternar', args=[self.prenda.pk]))
+
     def test_detalle_slug_inexistente(self):
         self.obtener.return_value = None
         respuesta = self.client.get(reverse('catalogo:detalle', args=['no-existe']))
@@ -279,3 +292,31 @@ class ClienteApiTests(SimpleTestCase):
         self.assertEqual(materiales[0].cantidad, 40.0)
         self.assertTrue(materiales[0].disponible)
         self.assertEqual(materiales[0].get_unidad_medida_display(), 'Metro')
+
+    @patch('catalogo.api_cliente.requests.request')
+    def test_error_de_escritura_muestra_detalle_de_validacion_spring(self, request):
+        request.return_value.status_code = 400
+        request.return_value.json.return_value = {
+            'mensaje': 'Los datos enviados no son validos',
+            'campos': {'descripcion': 'no debe estar vacia'},
+        }
+        with self.assertRaisesRegex(ApiNoDisponible, 'descripcion'):
+            api_cliente._escribir('POST', 'catalogo/productos', {})
+
+
+class CatalogoSyncPayloadTests(SimpleTestCase):
+    def test_normaliza_producto_heredado_para_el_dto_de_spring(self):
+        producto = SimpleNamespace(
+            nombre=' Tela de lino ', slug='tela-lino', descripcion=' ', tipo='',
+            categoria=SimpleNamespace(nombre='Telas'), temporada='', estilo='',
+            color='', composicion='Lino', precio='25.00', unidades=3,
+            imagen=None, es_destacado=False, es_tendencia=False, es_nuevo=False,
+        )
+
+        payload = _payload_producto(producto, 9)
+
+        self.assertEqual(payload['nombre'], 'Tela de lino')
+        self.assertEqual(payload['descripcion'], 'Tela de lino disponible en el catálogo ATELIER.')
+        self.assertEqual(payload['tipo'], 'TELA')
+        self.assertEqual(payload['temporada'], 'AT')
+        self.assertEqual(payload['categoriaId'], 9)

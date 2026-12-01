@@ -16,6 +16,15 @@ def lista(request):
          ('q', 'categoria', 'tipo', 'temporada', 'estilo')},
         request.GET.get('pagina'),
     )
+    if request.user.is_authenticated:
+        from cuentas.repositories import CuentasRepository
+        context['url_catalogo_actual'] = request.get_full_path()
+        context['mostrar_accion_coleccion'] = True
+        try:
+            context['colecciones_usuario'] = CuentasRepository().colecciones_usuario(request.user)
+        except api_cliente.ApiNoDisponible:
+            context['colecciones_usuario'] = []
+            context['error_colecciones'] = True
     return render(request, 'catalogo/lista.html', context)
 
 
@@ -30,6 +39,15 @@ def detalle(request, slug):
             {'error_api': str(exc)},
             status=503,
         )
+    if request.user.is_authenticated:
+        from cuentas.repositories import CuentasRepository
+        context['url_catalogo_actual'] = request.get_full_path()
+        context['mostrar_accion_coleccion'] = True
+        try:
+            context['colecciones_usuario'] = CuentasRepository().colecciones_usuario(request.user)
+        except api_cliente.ApiNoDisponible:
+            context['colecciones_usuario'] = []
+            context['error_colecciones'] = True
     return render(request, 'catalogo/detalle.html', context)
 
 
