@@ -90,7 +90,13 @@ La app móvil Android de desarrollo apunta por defecto a `http://10.0.2.2:8080/`
 | `AI_HORDE_ESPERA_MAXIMA_SEGUNDOS` | Espera máxima del trabajo asíncrono (260 por defecto) |
 | `IA_TIMEOUT_SEGUNDOS`, `IA_DIRECTORIO_IMAGENES` | Timeout del cliente de pago y carpeta local de imágenes |
 
-No subas contraseñas ni claves privadas. `application-local.properties` se ignora por Git; `web/.env.example` y `.env.example` documentan variables sin valores secretos.
+No subas contraseñas ni claves privadas. `application-local.properties` y los `.env` reales se ignoran por Git; `.env.example` documenta las variables sin valores secretos.
+
+## CI y despliegue
+
+`.github/workflows/ci.yml` ejecuta los tests de Spring (con PostgreSQL local) y de Django en cada push a `main`, en cada PR y antes de desplegar. `.github/workflows/deploy.yml` es manual: valida con CI, conecta por SSH al servidor configurado, escribe el `.env` con permisos `600`, compila el backend, instala dependencias de Django, aplica migraciones y reinicia los servicios systemd de `deploy/systemd/`.
+
+Las claves privadas van en **GitHub Secrets** y la configuración no sensible en **GitHub Variables**; la lista de nombres y los comandos `gh` están en `docs/github-secrets.md`. No hay valores secretos en el repositorio. Para desarrollo local se mantiene `.env` ignorado por Git.
 
 ## Migración de datos y medios
 
