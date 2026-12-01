@@ -1,0 +1,15 @@
+## Copia este archivo como local.properties (no se sube a Git).
+## Android Studio agrega sdk.dir solo; si compilas por consola, ponlo tú:
+# sdk.dir=C:/Users/TU_USUARIO/AppData/Local/Android/Sdk
+
+## OBLIGATORIO: sin esto el catalogo y el login fallan.
+SUPABASE_URL=https://nyhnchmjptviwvdxgror.supabase.co
+SUPABASE_PUBLISHABLE_KEY=pega_aqui_la_clave_publishable
+
+## OPCIONAL: chat de IA (Gemini) y generacion de imagenes (Pollinations).
+## Si GEMINI_API_KEY esta vacia, el chat usa el backend (ATELIER_API_BASE_URL).
+GEMINI_API_KEY=
+POLLINATIONS_API_KEY=
+
+## OPCIONAL: backend local (emulador -> PC = 10.0.2.2)
+# ATELIER_API_BASE_URL=http://10.0.2.2:8080/
