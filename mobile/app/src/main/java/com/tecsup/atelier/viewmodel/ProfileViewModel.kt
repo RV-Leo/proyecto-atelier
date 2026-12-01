@@ -1,7 +1,7 @@
 package com.tecsup.atelier.viewmodel
 
 import androidx.lifecycle.ViewModel
-import com.tecsup.atelier.data.firebase.UsuarioFirebase
+import com.tecsup.atelier.data.auth.UsuarioSesion
 import com.tecsup.atelier.data.repository.AuthRepository
 import com.tecsup.atelier.data.repository.AuthRepositoryImpl
 import com.tecsup.atelier.ui.screens.perfil.OpcionPerfil
@@ -12,10 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class EstadoPerfilUi(
-val usuario: UsuarioFirebase? = null,
+val usuario: UsuarioSesion? = null,
 val opciones: List<OpcionPerfil> = opcionesPerfil,
 val esModoOscuro: Boolean = false,
-val firebaseConectado: Boolean = false
+val sesionSupabaseActiva: Boolean = false
 )
 
 class ProfileViewModel(

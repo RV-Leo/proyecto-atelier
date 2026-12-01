@@ -1,7 +1,7 @@
 package com.tecsup.atelier.viewmodel
 
 import androidx.lifecycle.ViewModel
-import com.tecsup.atelier.data.firebase.UsuarioFirebase
+import com.tecsup.atelier.data.auth.UsuarioSesion
 import com.tecsup.atelier.data.repository.AuthRepository
 import com.tecsup.atelier.data.repository.AuthRepositoryImpl
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class EstadoLoginUi(
-val usuario: UsuarioFirebase? = null,
+val usuario: UsuarioSesion? = null,
 val cargando: Boolean = false,
 val error: String? = null
 )

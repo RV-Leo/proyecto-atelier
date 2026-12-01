@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.model.Producto
-import com.tecsup.atelier.data.firebase.UsuarioFirebase
+import com.tecsup.atelier.data.auth.UsuarioSesion
 import com.tecsup.atelier.data.repository.AuthRepositoryImpl
 import com.tecsup.atelier.data.repository.AdminRepository
 import com.tecsup.atelier.data.repository.EMAIL_ADMIN_ATELIER
@@ -72,13 +73,18 @@ fun AppNavegacion() {
     var mostrandoCarrito by remember { mutableStateOf(false) }
     var mostrandoCheckout by remember { mutableStateOf(false) }
 
+    LaunchedEffect(authRepository) {
+        runCatching { authRepository.restaurarSesion() }
+        usuarioAutenticado = authRepository.usuarioActual.value
+        mostrandoLogin = usuarioAutenticado == null || usuarioAutenticado?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)
+    }
+
     AtelierTheme(darkTheme = esModoOscuro) {
         if (mostrandoLogin) {
             LoginScreen(
             authRepository = authRepository,
             alIniciarSesionExitosoAdmin = { email, password ->
-                // Firebase valida las credenciales del usuario. Supabase vuelve a
-                // validar el mismo acceso y su app_metadata.role antes del panel.
+                // El usuario inicia sesión en Supabase y el panel verifica app_metadata.role.
                 adminRepository.iniciarSesionAdmin(email, password)
                 usuarioAutenticado = authRepository.usuarioActual.value
                 mostrandoLogin = false
