@@ -9,6 +9,7 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -73,6 +74,8 @@ public class ClienteImagenPollinations implements GeneradorImagenes {
                 throw new IaNoDisponibleException("Pollinations respondió sin imágenes codificadas.");
             }
             return resultado;
+        } catch (RestClientResponseException error) {
+            throw errorPollinations("generar la imagen", error);
         } catch (RestClientException error) {
             throw new IaNoDisponibleException("Pollinations no pudo generar la imagen.", error);
         }
@@ -107,9 +110,28 @@ public class ClienteImagenPollinations implements GeneradorImagenes {
                 throw new IaNoDisponibleException("Pollinations no devolvió la imagen editada.");
             }
             return new ClienteIa.ImagenGenerada(guardador.guardar(base64), prompt);
+        } catch (RestClientResponseException error) {
+            throw errorPollinations("editar la imagen", error);
         } catch (RestClientException error) {
             throw new IaNoDisponibleException("Pollinations no pudo editar la imagen.", error);
         }
+    }
+
+    private IaNoDisponibleException errorPollinations(String accion, RestClientResponseException error) {
+        int estado = error.getStatusCode().value();
+        String causa = switch (estado) {
+            case 401, 403 -> "Pollinations rechazó la clave o no tiene permiso para imágenes. "
+                    + "Revisa POLLINATIONS_API_KEY.";
+            case 402 -> "Pollinations indicó saldo o créditos insuficientes.";
+            case 429 -> "Pollinations alcanzó el límite de solicitudes o créditos. Espera y revisa el uso.";
+            case 400, 404 -> "Pollinations rechazó el modelo o el formato de la solicitud. "
+                    + "Revisa el modelo de imagen configurado.";
+            default -> estado >= 500
+                    ? "El servicio de Pollinations está teniendo problemas temporales."
+                    : "Pollinations rechazó la solicitud.";
+        };
+        return new IaNoDisponibleException(
+                "No se pudo " + accion + " (Pollinations HTTP " + estado + "). " + causa, error);
     }
 
     private void verificarConfiguracion() {

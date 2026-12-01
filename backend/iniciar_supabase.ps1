@@ -44,7 +44,7 @@ try {
     }
     $tcpClient.EndConnect($connection)
 } catch {
-    throw "No se puede alcanzar Supabase en ${databaseHost}:$databasePort. Spring aún no se inició porque la conexión PostgreSQL agotó el tiempo de espera. Revisa que el proyecto Supabase esté activo y que tu red/firewall permita conexiones salientes al puerto $databasePort; si estás en una red institucional, prueba otra red o hotspot. La contraseña no puede corregir un timeout de red."
+    throw "No se puede alcanzar Supabase en ${databaseHost}:$databasePort; Spring no se inició. En Supabase abre el proyecto Atelier > Database > Network Restrictions y permite la IP pública actual de este equipo como CIDR /32 (o desactiva la restricción si no la necesitas). Revisa también Database > Network Bans por si la IP quedó temporalmente bloqueada. Mantén el pooler de sesión en el puerto 5432; cambiar la contraseña o usar el puerto 6543 no resuelve este timeout."
 } finally {
     $tcpClient.Close()
 }
