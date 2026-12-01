@@ -194,7 +194,7 @@ public class ClienteIaHttp implements ClienteIa {
 
     @Override
     public List<ImagenGenerada> generarImagenes(String prompt, int cantidad) {
-        int pedidas = Math.max(1, Math.min(cantidad, 4));
+        int pedidas = 1;
 
         Map<String, Object> cuerpo = Map.of(
                 "model", propiedades.modeloImagen(),

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.ui.theme.AtelierTheme
 import com.tecsup.atelier.data.repository.AuthRepository
+import com.tecsup.atelier.data.repository.EMAIL_ADMIN_ATELIER
 import kotlinx.coroutines.launch
 
 private enum class ModoAuth(val titulo: String) {
@@ -55,6 +56,7 @@ private enum class ModoAuth(val titulo: String) {
 @Composable
 fun LoginScreen(
 authRepository: AuthRepository? = null,
+alIniciarSesionExitosoAdmin: suspend (String, String) -> Unit = { _, _ -> },
 alIniciarSesionExitosoCliente: () -> Unit = {}
 ) {
     var modoAuth by remember { mutableStateOf(ModoAuth.Login) }
@@ -235,10 +237,24 @@ alIniciarSesionExitosoCliente: () -> Unit = {}
                             } else {
                                 scope.launch {
                                     cargando = true
-                                    repository.iniciarSesion(userTrim, passTrim)
-                                        .onSuccess { alIniciarSesionExitosoCliente() }
-                                        .onFailure { mensajeError = it.message ?: "No se pudo iniciar sesión." }
-                                    cargando = false
+                                    try {
+                                        val resultado = repository.iniciarSesion(userTrim, passTrim)
+                                        resultado.fold(
+                                            onSuccess = {
+                                                if (userTrim.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)) {
+                                                    alIniciarSesionExitosoAdmin(userTrim, passTrim)
+                                                } else {
+                                                    alIniciarSesionExitosoCliente()
+                                                }
+                                            },
+                                            onFailure = { mensajeError = it.message ?: "No se pudo iniciar sesión." }
+                                        )
+                                    } catch (exception: Exception) {
+                                        repository.cerrarSesion()
+                                        mensajeError = exception.message ?: "No se pudo validar el acceso de administrador."
+                                    } finally {
+                                        cargando = false
+                                    }
                                 }
                             }
                         },

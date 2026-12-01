@@ -56,7 +56,8 @@ import com.tecsup.atelier.viewmodel.OrdersViewModel
 fun OrdersScreen(
 modifier: Modifier = Modifier,
 viewModel: OrdersViewModel = viewModel(),
-alSeleccionarRastrear: (String) -> Unit = {}
+alSeleccionarRastrear: (String) -> Unit = {},
+alVolverAComprar: (Pedido) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -145,7 +146,8 @@ alSeleccionarRastrear: (String) -> Unit = {}
                 items(uiState.pedidosFiltrados, key = { it.id }) { pedido ->
                     TarjetaPedidoPro(
                     pedido = pedido,
-                    alRastrear = { alSeleccionarRastrear(pedido.id) }
+                    alRastrear = { alSeleccionarRastrear(pedido.id) },
+                    alVolverAComprar = { alVolverAComprar(pedido) }
                     )
                 }
             }
@@ -156,7 +158,8 @@ alSeleccionarRastrear: (String) -> Unit = {}
 @Composable
 private fun TarjetaPedidoPro(
 pedido: Pedido,
-alRastrear: () -> Unit
+alRastrear: () -> Unit,
+alVolverAComprar: () -> Unit
 ) {
     Card(
     shape = RoundedCornerShape(20.dp),
@@ -247,7 +250,8 @@ alRastrear: () -> Unit
             horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
-                onClick = { },
+                onClick = alVolverAComprar,
+                enabled = pedido.items.isNotEmpty(),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f)
                 ) {

@@ -1,6 +1,7 @@
 """Cliente HTTP del puente de conversación con IA de Spring Boot."""
 
 import base64
+import ipaddress
 import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -11,6 +12,28 @@ from django.conf import settings
 
 class PuenteIAError(Exception):
     """Error legible al comunicarse con el backend o el proveedor de IA."""
+
+
+def _origen_http(url):
+    """Normaliza el origen HTTP, incluyendo el puerto predeterminado."""
+    partes = urlparse(url)
+    esquema = partes.scheme.lower()
+    if esquema not in {'http', 'https'} or not partes.hostname:
+        return None
+    try:
+        puerto = partes.port or (443 if esquema == 'https' else 80)
+    except ValueError:
+        return None
+    return esquema, partes.hostname.rstrip('.').lower(), puerto
+
+
+def _es_loopback(host):
+    if host == 'localhost':
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def solicitar_backend(ruta, metodo='POST', cuerpo=None, bytes_respuesta=False, timeout=None):
@@ -74,11 +97,42 @@ def solicitar_backend(ruta, metodo='POST', cuerpo=None, bytes_respuesta=False, t
 def descargar_imagen_backend(ruta):
     """Descarga una imagen del mismo backend que devolvió su ruta."""
     url_base = settings.AI_BACKEND_URL.rstrip('/')
-    url = urljoin(url_base + '/', ruta.lstrip('/'))
-    origen_base = urlparse(url_base)
+    if not isinstance(ruta, str) or not ruta.strip():
+        raise PuenteIAError('El backend no devolvió una dirección de imagen válida.')
+    ruta = ruta.strip()
+    origen_base = _origen_http(url_base)
+    if origen_base is None:
+        raise PuenteIAError('La dirección base del backend no es una URL HTTP válida.')
+    # Las rutas relativas de Spring deben resolverse desde la raíz del host,
+    # aunque ATELIER_BACKEND_URL incluya un prefijo como /api/v1.
+    url = urljoin(f'{origen_base[0]}://{origen_base[1]}:{origen_base[2]}/', ruta)
     origen_imagen = urlparse(url)
-    if (origen_base.scheme, origen_base.netloc) != (origen_imagen.scheme, origen_imagen.netloc):
+    # La imagen puede vivir en el propio backend (modo disco) o en Supabase
+    # Storage (modo compartido). Ambos orígenes son válidos.
+    origenes_permitidos = {origen_base}
+    supabase_url = getattr(settings, 'SUPABASE_URL', '')
+    origen_supabase = None
+    if supabase_url:
+        origen_supabase = _origen_http(supabase_url)
+        if origen_supabase:
+            origenes_permitidos.add(origen_supabase)
+    origen_imagen_normalizado = _origen_http(url)
+    es_alias_local_backend = (
+        origen_imagen_normalizado is not None
+        and origen_imagen_normalizado[0] == origen_base[0]
+        and origen_imagen_normalizado[2] == origen_base[2]
+        and _es_loopback(origen_imagen_normalizado[1])
+        and _es_loopback(origen_base[1])
+    )
+    if origen_imagen_normalizado not in origenes_permitidos and not es_alias_local_backend:
         raise PuenteIAError('El backend devolvió una dirección de imagen no válida.')
+    # Supabase Storage es público: se descarga sin la autenticación del backend.
+    if origen_supabase is not None and origen_imagen_normalizado == origen_supabase:
+        try:
+            with urlopen(url, timeout=getattr(settings, 'AI_BACKEND_IMAGE_TIMEOUT', 240)) as respuesta:
+                return respuesta.read()
+        except (HTTPError, URLError, TimeoutError) as error:
+            raise PuenteIAError('No se pudo descargar la imagen generada.') from error
     return solicitar_backend(url, metodo='GET', bytes_respuesta=True)
 
 

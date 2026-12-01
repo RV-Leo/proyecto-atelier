@@ -21,7 +21,7 @@ import com.atelier.backend.config.IaProperties;
 /** Cliente de imágenes de Pollinations: generación y edición sin usar Gemini. */
 public class ClienteImagenPollinations implements GeneradorImagenes {
 
-    private static final int MAX_CANTIDAD = 4;
+    private static final int MAX_CANTIDAD = 1;
 
     private final IaProperties propiedades;
     private final GuardadorImagenes guardador;

@@ -45,7 +45,7 @@ public class IaController {
 
     @PostMapping("/images/generations")
     public List<ImagenIaResponse> generarImagen(@Valid @RequestBody GenerarImagenIaRequest solicitud) {
-        return clienteIa.generarImagenes(solicitud.prompt(), solicitud.cantidad()).stream()
+        return clienteIa.generarImagenes(solicitud.prompt(), solicitud.cantidadEfectiva()).stream()
                 .map(imagen -> new ImagenIaResponse(imagen.url(), imagen.promptUsado()))
                 .toList();
     }

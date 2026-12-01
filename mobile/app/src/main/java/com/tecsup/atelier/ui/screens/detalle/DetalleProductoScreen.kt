@@ -1,5 +1,7 @@
 package com.tecsup.atelier.ui.screens.detalle
 
+import android.content.Intent
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -67,6 +70,7 @@ alAgregarAlCarrito: () -> Unit = {}
     }
 
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     var mostrandoGuiaTallas by remember { mutableStateOf(false) }
 
     val variantesColor = uiState.producto?.variantesColor ?: producto.variantesColor
@@ -123,7 +127,17 @@ alAgregarAlCarrito: () -> Unit = {}
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.size(42.dp)
                     ) {
-                        IconButton(onClick = { }) {
+                        IconButton(onClick = {
+                            val compartir = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, producto.nombre)
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "${producto.nombre} · S/ ${"%.2f".format(producto.precio)}\n${producto.descripcion}\nEncuéntralo en Atelier."
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(compartir, "Compartir producto"))
+                        }) {
                             Icon(
                             painter = painterResource(R.drawable.ic_share),
                             contentDescription = "Compartir",

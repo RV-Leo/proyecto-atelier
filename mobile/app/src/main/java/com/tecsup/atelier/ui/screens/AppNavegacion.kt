@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.model.Producto
 import com.tecsup.atelier.data.firebase.UsuarioFirebase
 import com.tecsup.atelier.data.repository.AuthRepositoryImpl
+import com.tecsup.atelier.data.repository.AdminRepository
+import com.tecsup.atelier.data.repository.EMAIL_ADMIN_ATELIER
 import com.tecsup.atelier.ui.navigation.Rutas
 import com.tecsup.atelier.ui.screens.auth.LoginScreen
 import com.tecsup.atelier.ui.screens.admin.AdminScreen
@@ -50,16 +52,19 @@ import com.tecsup.atelier.ui.screens.inicio.HomeScreen
 import com.tecsup.atelier.ui.screens.pedido.OrdersScreen
 import com.tecsup.atelier.ui.screens.pedido.RastrearPedidoScreen
 import com.tecsup.atelier.ui.screens.perfil.ProfileScreen
+import com.tecsup.atelier.ui.modelo.CarritoManager
 import com.tecsup.atelier.ui.theme.AtelierTheme
 import kotlinx.coroutines.launch
 
 @Composable
 fun AppNavegacion() {
     val authRepository = remember { AuthRepositoryImpl() }
+    val adminRepository = remember { AdminRepository() }
     val scope = rememberCoroutineScope()
     var usuarioAutenticado by remember { mutableStateOf(authRepository.usuarioActual.value) }
     var esModoOscuro by rememberSaveable { mutableStateOf(false) }
-    var mostrandoLogin by rememberSaveable { mutableStateOf(usuarioAutenticado == null) }
+    val requiereRevalidarAdmin = usuarioAutenticado?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)
+    var mostrandoLogin by rememberSaveable { mutableStateOf(usuarioAutenticado == null || requiereRevalidarAdmin) }
     var mostrandoAdmin by rememberSaveable { mutableStateOf(false) }
     var rutaActual by rememberSaveable { mutableStateOf(Rutas.Inicio.ruta) }
     var productoSeleccionado by remember { mutableStateOf<Producto?>(null) }
@@ -71,6 +76,14 @@ fun AppNavegacion() {
         if (mostrandoLogin) {
             LoginScreen(
             authRepository = authRepository,
+            alIniciarSesionExitosoAdmin = { email, password ->
+                // Firebase valida las credenciales del usuario. Supabase vuelve a
+                // validar el mismo acceso y su app_metadata.role antes del panel.
+                adminRepository.iniciarSesionAdmin(email, password)
+                usuarioAutenticado = authRepository.usuarioActual.value
+                mostrandoLogin = false
+                mostrandoAdmin = true
+            },
             alIniciarSesionExitosoCliente = {
                 usuarioAutenticado = authRepository.usuarioActual.value
                 mostrandoLogin = false
@@ -94,8 +107,18 @@ fun AppNavegacion() {
                 Box(modifier = Modifier.padding(innerPadding)) {
                     when {
                         mostrandoAdmin -> AdminScreen(
+                        autenticadoInicial = true,
+                        adminEmailInicial = usuarioAutenticado?.email,
                         alVolver = {
-                            mostrandoAdmin = false
+                            scope.launch {
+                                adminRepository.cerrarSesionAdmin()
+                                if (usuarioAutenticado?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)) {
+                                    authRepository.cerrarSesion()
+                                    usuarioAutenticado = null
+                                    mostrandoLogin = true
+                                }
+                                mostrandoAdmin = false
+                            }
                         }
                         )
                         mostrandoCheckout -> {
@@ -151,6 +174,13 @@ fun AppNavegacion() {
                                 Rutas.Pedido.ruta -> OrdersScreen(
                                 alSeleccionarRastrear = { idPedido ->
                                     idPedidoRastreoSeleccionado = idPedido
+                                },
+                                alVolverAComprar = { pedido ->
+                                    pedido.items.forEach { item ->
+                                        CarritoManager.agregarProducto(item.producto, item.talla, item.cantidad)
+                                    }
+                                    rutaActual = Rutas.Inicio.ruta
+                                    mostrandoCarrito = true
                                 }
                                 )
                                 Rutas.IA.ruta -> AiAssistantScreen()

@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.tecsup.atelier.R
+import com.tecsup.atelier.model.ItemCarrito
+import com.tecsup.atelier.ui.modelo.CarritoManager
 import com.tecsup.atelier.ui.theme.AtelierTheme
 import com.tecsup.atelier.viewmodel.AsistenteIaViewModel
 
@@ -67,7 +69,8 @@ val titulo: String,
 val prendasSummary: String,
 val precioTotal: Double,
 val matchScore: String,
-val colorHex: Long
+val colorHex: Long,
+val prendas: List<ItemCarrito> = emptyList()
 )
 
 @Composable
@@ -403,7 +406,12 @@ private fun BurbujaMensajeChat(mensaje: MensajeChat) {
                                 )
 
                                 Button(
-                                onClick = { },
+                                onClick = {
+                                    outfit.prendas.forEach { item ->
+                                        CarritoManager.agregarProducto(item.producto, item.talla, item.cantidad)
+                                    }
+                                },
+                                enabled = outfit.prendas.isNotEmpty(),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,

@@ -191,7 +191,7 @@ AI_BACKEND_URL = os.environ.get('ATELIER_BACKEND_URL', 'http://localhost:8080')
 AI_BACKEND_USER = os.environ.get('ATELIER_BACKEND_USER', 'atelier')
 AI_BACKEND_PASSWORD = os.environ.get('ATELIER_BACKEND_PASSWORD', 'atelier-dev')
 AI_BACKEND_TIMEOUT = int(os.environ.get('ATELIER_BACKEND_TIMEOUT', '90'))
-AI_BACKEND_IMAGE_TIMEOUT = int(os.environ.get('ATELIER_BACKEND_IMAGE_TIMEOUT', '240'))
+AI_BACKEND_IMAGE_TIMEOUT = int(os.environ.get('ATELIER_BACKEND_IMAGE_TIMEOUT', '330'))
 
 # API de negocio del backend Spring. La web llama este servicio desde Django;
 # sus credenciales nunca se envían al navegador.

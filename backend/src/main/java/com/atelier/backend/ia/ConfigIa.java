@@ -1,6 +1,8 @@
 package com.atelier.backend.ia;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -9,6 +11,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import com.atelier.backend.config.HordeProperties;
 import com.atelier.backend.config.IaProperties;
 
 /**
@@ -20,6 +23,8 @@ import com.atelier.backend.config.IaProperties;
  *   <li>Gemini gestiona las conversaciones mediante su API Interactions.</li>
  *   <li>Pollinations recibe por separado las solicitudes de generación y edición
  *       de imágenes, junto con su propia clave.</li>
+ *   <li>Si Pollinations falla o no tiene saldo, la cadena cae al endpoint
+ *       gratuito de Pollinations y después a AI Horde.</li>
  *   <li>Sin esas propiedades, usa {@link ClienteIaNoDisponible}: la API sigue
  *       funcionando y la viabilidad se calcula igual, solo que sin texto
  *       redactado por el modelo.</li>
@@ -29,7 +34,7 @@ import com.atelier.backend.config.IaProperties;
  * y se guardan en disco.
  */
 @Configuration
-@EnableConfigurationProperties(IaProperties.class)
+@EnableConfigurationProperties({IaProperties.class, HordeProperties.class})
 public class ConfigIa implements WebMvcConfigurer {
 
     private final IaProperties propiedades;
@@ -56,18 +61,35 @@ public class ConfigIa implements WebMvcConfigurer {
      *
      * <p>Cada proveedor se instancia solo si cuenta con URL y credenciales. Las
      * claves nunca se comparten entre Gemini y Pollinations.
+     *
+     * <p>Las imágenes usan una cadena de respaldo: Pollinations de pago, su
+     * endpoint gratuito y AI Horde. Así una cuenta sin saldo no deja al
+     * diseñador sin propuestas.
      */
     @Bean
-    ClienteIa clienteIa(GuardadorImagenes guardador, RestClient.Builder builder) {
+    ClienteIa clienteIa(
+            GuardadorImagenes guardador,
+            HordeProperties horde,
+            RestClient.Builder builder) {
         ClienteIa texto = propiedades.habilitada() && propiedades.apiKey() != null
                 && !propiedades.apiKey().isBlank()
                         ? new ClienteGemini(propiedades, builder)
                         : new ClienteIaNoDisponible();
-        if (propiedades.imagenExterna() && propiedades.apiKeyImagen() != null
-                && !propiedades.apiKeyImagen().isBlank()) {
-            GeneradorImagenes imagenes = new ClienteImagenPollinations(
-                    propiedades, guardador, RestClient.builder());
-            return new ClienteIaCompuesto(texto, imagenes);
+        if (propiedades.imagenExterna()) {
+            List<GeneradorImagenes> cadena = new ArrayList<>();
+            if (propiedades.apiKeyImagen() != null && !propiedades.apiKeyImagen().isBlank()) {
+                cadena.add(new ClienteImagenPollinations(
+                        propiedades, guardador, RestClient.builder()));
+            }
+            int timeoutLibre = propiedades.timeoutSegundos() > 0
+                    ? Math.min(propiedades.timeoutSegundos(), 60)
+                    : 60;
+            cadena.add(new ClienteImagenPollinationsLibre(
+                    guardador, RestClient.builder(), timeoutLibre));
+            if (horde.habilitada()) {
+                cadena.add(new ClienteImagenHorde(horde, guardador, RestClient.builder()));
+            }
+            return new ClienteIaCompuesto(texto, new GeneradorImagenesCadena(cadena));
         }
         return texto;
     }

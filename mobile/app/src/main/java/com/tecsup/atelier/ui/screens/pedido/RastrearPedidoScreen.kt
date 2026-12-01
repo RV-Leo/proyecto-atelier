@@ -26,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.R
+import com.tecsup.atelier.ui.modelo.PedidosManager
 import com.tecsup.atelier.ui.theme.AtelierTheme
 
 data class EventoRastreo(
@@ -50,7 +53,16 @@ fun RastrearPedidoScreen(
 idPedido: String = "",
 alVolver: () -> Unit = {}
 ) {
-    val eventos = emptyList<EventoRastreo>()
+    val pedidos by PedidosManager.pedidos.collectAsState()
+    val pedido = pedidos.firstOrNull { it.id == idPedido }
+    val eventos = pedido?.historial.orEmpty().map { evento ->
+        EventoRastreo(
+            hora = evento.fechaHora,
+            titulo = evento.estado,
+            descripcion = "Estado registrado para este pedido.",
+            completado = true
+        )
+    }
 
     Column(
     modifier = Modifier
@@ -116,22 +128,24 @@ alVolver: () -> Unit = {}
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                    text = "Seguimiento pendiente",
+                    text = pedido?.estado ?: "Pedido no encontrado",
                     color = Color.White,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                    text = "Aún no hay información de envío para este pedido.",
+                    text = if (pedido == null) {
+                        "Este pedido no está guardado en este dispositivo."
+                    } else {
+                        "Último estado guardado: ${eventos.lastOrNull()?.hora ?: pedido.fecha}."
+                    },
                     color = Color.White.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(20.dp))
 
         Spacer(modifier = Modifier.height(24.dp))
 

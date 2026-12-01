@@ -31,7 +31,7 @@ public class SupabaseStorageClient {
     }
 
     public String guardar(byte[] bytes, String contentType, String ruta) {
-        if (secretKey.isBlank()) {
+        if (!configurado()) {
             throw new IaNoDisponibleException(
                     "La generación requiere SUPABASE_SERVICE_ROLE_KEY para guardar imágenes compartidas.");
         }
@@ -52,6 +52,11 @@ public class SupabaseStorageClient {
             throw new IaNoDisponibleException("No se pudo guardar la imagen en Supabase Storage.", error);
         }
         return url + "/storage/v1/object/public/" + bucketPath;
+    }
+
+    /** El bucket compartido solo se usa si hay clave privada configurada. */
+    public boolean configurado() {
+        return secretKey != null && !secretKey.isBlank();
     }
 
     private void asegurarBucket() {
