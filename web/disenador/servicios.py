@@ -9,6 +9,7 @@ Las propuestas de demostración se identifican claramente en la interfaz.
 import random
 import re
 import base64
+import unicodedata
 from urllib.parse import urlparse
 from catalogo import api_cliente
 
@@ -209,35 +210,97 @@ def obtener_proveedor():
 
 
 def contexto_catalogo(texto, request=None):
-    """Busca productos públicos del catálogo y forma contexto verificable para la IA."""
-    ignorar = {'que', 'qué', 'como', 'cómo', 'hay', 'tienen', 'tiene', 'quiero', 'ver',
-               'para', 'con', 'por', 'una', 'uno', 'los', 'las', 'del', 'de', 'un', 'en',
-               'me', 'puedes', 'puedo', 'recomiendas', 'recomendar', 'dime', 'hola', 'favor'}
-    palabras = [p for p in re.findall(r'[\wáéíóúñ]+', texto.lower())
-                if len(p) > 2 and p not in ignorar]
-    pagina = api_cliente.listar_productos_catalogo(
-        pagina=1, tamano=100, q=palabras[0] if palabras else None
-    )
-    productos = pagina.object_list
-    if palabras:
-        productos = [p for p in productos if any(
-            palabra in ' '.join((p.nombre, p.descripcion, p.composicion, p.color, p.tipo)).casefold()
-            for palabra in palabras[:8]
-        )]
-    productos = productos[:5]
-    no_hubo_coincidencia = bool(palabras) and not productos
-    if no_hubo_coincidencia:
-        return ('No se encontraron productos que coincidan con la búsqueda de la persona en el catálogo actual. '
-                'Dile con claridad que no aparece un resultado para esa consulta y pregúntale si quiere probar '
-                'con otro tipo, color o material. No sugieras nombres, precios ni stock que no estén confirmados.')
-    lineas = []
-    for p in productos:
-        disponibilidad = 'disponible' if p.disponible else 'agotado'
-        enlace = request.build_absolute_uri(p.get_absolute_url()) if request else p.get_absolute_url()
-        lineas.append(
-            f'- {p.nombre} ({p.get_tipo_display()}): S/ {p.precio}; {disponibilidad}; '
-            f'stock {p.unidades}; color {p.color or "no indicado"}; '
-            f'composición {p.composicion or "no indicada"}; {p.descripcion[:220]}; enlace {enlace}'
+    """Prepara datos reales de productos e inventario para el agente de chat."""
+    ignorar = {
+        'que', 'como', 'hay', 'tienen', 'tiene', 'quiero', 'ver', 'para', 'con', 'por',
+        'una', 'uno', 'los', 'las', 'del', 'de', 'un', 'en', 'me', 'puedes', 'puedo',
+        'recomiendas', 'recomendar', 'dime', 'hola', 'favor', 'consulta', 'consultar',
+        'consulta', 'revisa', 'revisar', 'actual', 'actuales', 'actualmente', 'atelier',
+        'catalogo', 'productos', 'producto', 'materiales', 'material', 'inventario',
+        'telas', 'tela', 'disponibles', 'disponible', 'precios', 'precio', 'existencias',
+        'existencia', 'resumen', 'resume', 'indica', 'indicar', 'destaca', 'destacar',
+        'dime', 'estado', 'unidad', 'unitario', 'cantidades', 'cantidad', 'stock',
+        'bajo', 'baja', 'agotado', 'agotados', 'agotada', 'agotadas', 'minimo',
+        'minima', 'cual', 'cuales', 'si', 'sin', 'datos', 'reales', 'producir',
+        'produccion', 'fabricar', 'fabricacion', 'prenda', 'prendas', 'confeccionar',
+        'confeccion', 'ayudame', 'evaluar', 'viabilidad', 'alcanza', 'material',
+        'antes', 'concluir', 'producir', 'quiero', 'saber', 'actuales', 'existencia',
+        'coincidencias', 'coincidencia', 'indicalo', 'indicala', 'claramente', 'inventar',
+        'inventes', 'otro', 'otra', 'nombre', 'tipo', 'proyecto', 'sus', 'preguntame',
+        'pregunta', 'preguntar', 'preguntarle', 'su', 'las', 'ellos', 'ellas', 'quiere',
+    }
+
+    def normalizar(valor):
+        return ''.join(
+            letra for letra in unicodedata.normalize('NFD', str(valor or '').casefold())
+            if unicodedata.category(letra) != 'Mn'
         )
-    return ('Catálogo real de ATELIER (usa solo estos datos para responder sobre productos, '
-            'precios y existencias; si no aparece el artículo, dilo claramente):\n' + '\n'.join(lineas))
+
+    texto_normalizado = normalizar(texto)
+    palabras = [palabra for palabra in re.findall(r'[a-z0-9]+', texto_normalizado)
+                if len(palabra) > 2 and palabra not in ignorar]
+    pagina = api_cliente.listar_productos_catalogo(pagina=1, tamano=100)
+    productos = pagina.object_list
+    materiales = api_cliente.listar_materiales()
+
+    def coincide(registro, campos):
+        contenido = normalizar(' '.join(str(campo or '') for campo in campos))
+        return any(palabra in contenido for palabra in palabras)
+
+    productos_filtrados = [p for p in productos if coincide(p, (
+        p.nombre, p.descripcion, p.composicion, p.color, p.tipo,
+    ))] if palabras else productos
+    materiales_filtrados = [m for m in materiales if coincide(m, (
+        m.nombre, m.tipo, m.color, m.composicion, m.acabado,
+    ))] if palabras else materiales
+
+    consulta_inventario = any(termino in texto_normalizado for termino in (
+        'inventario', 'stock', 'material', 'tela', 'existencia', 'produccion', 'fabricar',
+    ))
+    consulta_alertas = any(termino in texto_normalizado for termino in (
+        'bajo', 'agotado', 'minimo', 'alerta',
+    ))
+    if consulta_inventario and consulta_alertas:
+        materiales_filtrados = [m for m in materiales if m.stock_bajo or m.agotado]
+    elif consulta_inventario and not palabras:
+        materiales_filtrados = materiales
+
+    productos_filtrados = productos_filtrados[:8]
+    materiales_filtrados = materiales_filtrados[:20]
+    if palabras and not productos_filtrados and not materiales_filtrados:
+        return (
+            'No se encontraron coincidencias en el catálogo ni en el inventario actual de ATELIER. '
+            'Indícalo claramente y pide otro nombre, tipo o material. No inventes productos, precios ni existencias.'
+        )
+
+    lineas_productos = []
+    for producto in productos_filtrados:
+        disponibilidad = 'disponible' if producto.disponible else 'agotado'
+        enlace = request.build_absolute_uri(producto.get_absolute_url()) if request else producto.get_absolute_url()
+        lineas_productos.append(
+            f'- {producto.nombre} ({producto.get_tipo_display()}): S/ {producto.precio}; {disponibilidad}; '
+            f'existencias {producto.unidades}; color {producto.color or "no indicado"}; '
+            f'composición {producto.composicion or "no indicada"}; '
+            f'{producto.descripcion[:220]}; enlace {enlace}'
+        )
+
+    lineas_materiales = []
+    for material in materiales_filtrados:
+        lineas_materiales.append(
+            f'- {material.nombre} ({material.tipo or "material"}): stock {material.stock:g} '
+            f'{material.get_unidad_medida_display() or "unidades"}; mínimo {material.stock_minimo:g}; '
+            f'estado {material.get_estado_display()}; precio unitario S/ {material.precio_unitario:g}; '
+            f'color {material.color or "no indicado"}; composición {material.composicion or "no indicada"}'
+        )
+
+    secciones = [
+        'Datos actuales de ATELIER consultados en la API de negocio conectada a Supabase. '
+        'Responde solo con estos registros; si falta un dato, dilo y no lo inventes.'
+    ]
+    if lineas_productos:
+        secciones.append('CATÁLOGO DE PRODUCTOS:\n' + '\n'.join(lineas_productos))
+    if lineas_materiales:
+        secciones.append('INVENTARIO DE MATERIALES:\n' + '\n'.join(lineas_materiales))
+    elif consulta_inventario:
+        secciones.append('No hay materiales registrados que coincidan con esta consulta.')
+    return '\n\n'.join(secciones)

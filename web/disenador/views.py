@@ -33,6 +33,7 @@ def asistente(request):
             if request.user.is_authenticated else []
         ),
         'es_conversacion_nueva': bool(request.GET.get('nueva')),
+        'mensaje_inicial': request.GET.get('consulta', '')[:4000],
     }
     return render(request, 'disenador/asistente.html', contexto)
 
