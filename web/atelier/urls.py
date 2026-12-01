@@ -16,6 +16,13 @@ urlpatterns = [
     path('panel/', include('core.urls_panel')),
 ]
 
+# Estas vistas se activan con DEBUG=False. CSRF usa la configuración anterior
+# también durante el desarrollo, para no exponer la página técnica de Django.
+handler400 = 'core.views.error_400'
+handler403 = 'core.views.error_403'
+handler404 = 'core.views.error_404'
+handler500 = 'core.views.error_500'
+
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATICFILES_DIRS[0])

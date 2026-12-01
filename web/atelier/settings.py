@@ -35,6 +35,10 @@ DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '*').split(',')]
 
+# Sustituye la respuesta técnica de Django cuando un formulario llega con un
+# token CSRF vencido, ausente o distinto al de la cookie del navegador.
+CSRF_FAILURE_VIEW = 'core.views.csrf_failure'
+
 
 # Application definition
 
@@ -188,8 +192,8 @@ AI_URL_BASE = os.environ.get('ATELIER_AI_URL_BASE', '')
 
 # Puente de chat de IA (API Spring Boot de Atelier).
 AI_BACKEND_URL = os.environ.get('ATELIER_BACKEND_URL', 'http://localhost:8080')
-AI_BACKEND_USER = os.environ.get('ATELIER_BACKEND_USER', 'atelier')
-AI_BACKEND_PASSWORD = os.environ.get('ATELIER_BACKEND_PASSWORD', 'atelier-dev')
+AI_BACKEND_USER = os.environ.get('ATELIER_BACKEND_USER', os.environ.get('API_USER', 'atelier'))
+AI_BACKEND_PASSWORD = os.environ.get('ATELIER_BACKEND_PASSWORD', os.environ.get('API_PASSWORD', 'atelier-dev'))
 AI_BACKEND_TIMEOUT = int(os.environ.get('ATELIER_BACKEND_TIMEOUT', '90'))
 AI_BACKEND_IMAGE_TIMEOUT = int(os.environ.get('ATELIER_BACKEND_IMAGE_TIMEOUT', '330'))
 

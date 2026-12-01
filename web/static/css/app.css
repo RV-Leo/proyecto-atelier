@@ -428,6 +428,20 @@ p { margin: 0 0 1rem; }
   .chat-ayuda-envio button { width: 100%; }
 }
 
+/* ---------- Respuestas de error legibles ---------- */
+.pagina-error { min-height: 100vh; background: radial-gradient(circle at 8% 12%, #e8eff4, transparent 35%), var(--gris-claro); }
+.error-principal { display: grid; min-height: 100vh; place-items: center; padding: 1.5rem; }
+.error-tarjeta { width: min(100%, 640px); padding: clamp(2rem, 6vw, 4.25rem); border: 1px solid var(--borde); border-top: 5px solid var(--marino); border-radius: 20px; background: var(--blanco); box-shadow: 0 25px 70px rgba(16, 34, 56, .12); }
+.error-marca { display: inline-flex; margin-bottom: 2.4rem; text-decoration: none; }
+.error-codigo { margin: 0; color: var(--azul-suave); font: 700 clamp(4.5rem, 15vw, 8rem)/.85 var(--fuente-editorial); letter-spacing: -.06em; }
+.error-etiqueta { margin: .8rem 0 1.25rem; color: var(--gris-texto); font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.error-tarjeta h1 { margin: 0; color: var(--marino); font: 600 clamp(1.8rem, 5vw, 2.7rem)/1.1 var(--fuente-editorial); }
+.error-mensaje { margin: 1.15rem 0; color: var(--gris-texto); font-size: 1rem; line-height: 1.7; }
+.error-sugerencia { display: grid; gap: .3rem; margin: 1.6rem 0 2rem; padding: 1rem 1.15rem; border-left: 3px solid var(--marino); background: #f2f5f8; color: var(--gris-texto); font-size: .92rem; line-height: 1.55; }
+.error-sugerencia strong { color: var(--marino); }
+.error-acciones { display: flex; flex-wrap: wrap; gap: .7rem; }
+@media (max-width: 480px) { .error-tarjeta { padding: 1.7rem; } .error-acciones .btn { width: 100%; justify-content: center; } }
+
 .panel-diseno {
   background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio);
   box-shadow: var(--sombra-carta); padding: 1.6rem; margin-bottom: 1.6rem;

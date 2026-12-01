@@ -1,0 +1,33 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ codigo_error }} · ATELIER</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=20261201-errors-1">
+</head>
+<body class="pagina-error">
+  <main class="error-principal">
+    <section class="error-tarjeta" aria-labelledby="error-titulo">
+      <a class="marca error-marca" href="{% url 'core:inicio' %}" aria-label="Volver al inicio de ATELIER">
+        <span class="marca-nombre">Atelier</span>
+        <span class="marca-subtitulo">Inteligencia Textil</span>
+      </a>
+      <p class="error-codigo" aria-hidden="true">{{ codigo_error }}</p>
+      <p class="error-etiqueta">Estado de la solicitud</p>
+      <h1 id="error-titulo">{{ titulo_error }}</h1>
+      <p class="error-mensaje">{{ mensaje_error }}</p>
+      <div class="error-sugerencia">
+        <strong>¿Qué puedes hacer?</strong>
+        <span>{{ sugerencia_error }}</span>
+      </div>
+      <div class="error-acciones">
+        <a class="btn btn-primario" href="{% url 'core:inicio' %}">Ir al inicio</a>
+        <button class="btn btn-ghost" type="button" onclick="window.location.reload()">Recargar página</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

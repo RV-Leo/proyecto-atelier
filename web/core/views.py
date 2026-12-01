@@ -12,6 +12,55 @@ from .services import CoreService
 servicio_core = CoreService()
 
 
+def _pagina_error(request, *, codigo, titulo, mensaje, sugerencia, status):
+    """Renderiza una respuesta amable sin mostrar detalles internos."""
+    return render(request, 'errores/error.html', {
+        'codigo_error': codigo,
+        'titulo_error': titulo,
+        'mensaje_error': mensaje,
+        'sugerencia_error': sugerencia,
+    }, status=status)
+
+
+def csrf_failure(request, reason=''):
+    """Explica el 403 de CSRF sin revelar el diagnóstico técnico de Django."""
+    return _pagina_error(
+        request,
+        codigo='403',
+        titulo='No pudimos validar esta acción',
+        mensaje=(
+            'El formulario que enviaste ya no coincide con tu sesión actual. '
+            'Esto suele pasar al dejar una página abierta, volver atrás o iniciar sesión en otra pestaña.'
+        ),
+        sugerencia='Vuelve a cargar la página e inténtalo otra vez. No se guardó ningún cambio.',
+        status=403,
+    )
+
+
+def error_400(request, exception=None):
+    return _pagina_error(request, codigo='400', titulo='La solicitud no es válida',
+                         mensaje='No pudimos interpretar la acción que intentaste realizar.',
+                         sugerencia='Vuelve a la página anterior y prueba de nuevo.', status=400)
+
+
+def error_403(request, exception=None):
+    return _pagina_error(request, codigo='403', titulo='No tienes acceso a esta acción',
+                         mensaje='Tu cuenta no tiene permiso para ver o modificar este recurso.',
+                         sugerencia='Inicia sesión con la cuenta adecuada o vuelve al inicio.', status=403)
+
+
+def error_404(request, exception=None):
+    return _pagina_error(request, codigo='404', titulo='Esta página no existe',
+                         mensaje='La dirección puede haber cambiado o el contenido ya no está disponible.',
+                         sugerencia='Puedes volver al inicio o explorar el catálogo.', status=404)
+
+
+def error_500(request):
+    return _pagina_error(request, codigo='500', titulo='Tuvimos un problema inesperado',
+                         mensaje='No pudimos completar la operación en este momento.',
+                         sugerencia='Inténtalo nuevamente en unos minutos. Si continúa, avisa al equipo.', status=500)
+
+
 def inicio(request):
     """Portada pública de ATELIER.
 
