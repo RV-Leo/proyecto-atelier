@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tecsup.atelier.ui.theme.AtelierTheme
 import com.tecsup.atelier.data.repository.AuthRepository
-import com.tecsup.atelier.data.repository.EMAIL_ADMIN_ATELIER
 import kotlinx.coroutines.launch
 
 private enum class ModoAuth(val titulo: String) {
@@ -240,8 +239,10 @@ alIniciarSesionExitosoCliente: () -> Unit = {}
                                     try {
                                         val resultado = repository.iniciarSesion(userTrim, passTrim)
                                         resultado.fold(
-                                            onSuccess = {
-                                                if (userTrim.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)) {
+                                            onSuccess = { sesionIniciada ->
+                                                if (!sesionIniciada) {
+                                                    mensajeError = "La cuenta aún no tiene una sesión activa. Confirma tu correo en Supabase y vuelve a intentar."
+                                                } else if (repository.usuarioActual.value?.esAdmin == true) {
                                                     alIniciarSesionExitosoAdmin(userTrim, passTrim)
                                                 } else {
                                                     alIniciarSesionExitosoCliente()

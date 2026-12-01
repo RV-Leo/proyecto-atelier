@@ -36,17 +36,6 @@ def _es_loopback(host):
         return False
 
 
-def _es_storage_supabase(url):
-    """Acepta URLs de objetos en Storage, incluso si el proyecto usa otro host."""
-    partes = urlparse(url)
-    host = (partes.hostname or '').rstrip('.').lower()
-    # La ruta evita permitir que una URL arbitraria de Supabase se use como
-    # destino de descarga. Supabase sirve los objetos bajo este prefijo.
-    ruta_storage = partes.path.startswith('/storage/v1/object/')
-    host_supabase = host.endswith('.supabase.co') or host.endswith('.supabase.in')
-    return partes.scheme.lower() == 'https' and host_supabase and ruta_storage
-
-
 def solicitar_backend(ruta, metodo='POST', cuerpo=None, bytes_respuesta=False, timeout=None):
     """Llama a una ruta del backend Atelier con la autenticación local configurada."""
     url_base = settings.AI_BACKEND_URL.rstrip('/')
@@ -128,7 +117,6 @@ def descargar_imagen_backend(ruta):
         if origen_supabase:
             origenes_permitidos.add(origen_supabase)
     origen_imagen_normalizado = _origen_http(url)
-    es_storage_supabase = _es_storage_supabase(url)
     es_alias_local_backend = (
         origen_imagen_normalizado is not None
         and origen_imagen_normalizado[0] == origen_base[0]
@@ -136,16 +124,10 @@ def descargar_imagen_backend(ruta):
         and _es_loopback(origen_imagen_normalizado[1])
         and _es_loopback(origen_base[1])
     )
-    if (origen_imagen_normalizado not in origenes_permitidos
-            and not es_alias_local_backend and not es_storage_supabase):
-        host_rechazado = origen_imagen.hostname if origen_imagen.hostname else 'desconocido'
-        raise PuenteIAError(
-            'El backend devolvió una dirección de imagen no válida '
-            f'(origen: {origen_imagen.scheme}://{host_rechazado}).'
-        )
+    if origen_imagen_normalizado not in origenes_permitidos and not es_alias_local_backend:
+        raise PuenteIAError('El backend devolvió una dirección de imagen no válida.')
     # Supabase Storage es público: se descarga sin la autenticación del backend.
-    if es_storage_supabase or (
-            origen_supabase is not None and origen_imagen_normalizado == origen_supabase):
+    if origen_supabase is not None and origen_imagen_normalizado == origen_supabase:
         try:
             with urlopen(url, timeout=getattr(settings, 'AI_BACKEND_IMAGE_TIMEOUT', 240)) as respuesta:
                 return respuesta.read()

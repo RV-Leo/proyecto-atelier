@@ -6,5 +6,6 @@ data class UsuarioSesion(
     val email: String = "",
     val nivelVip: String = "",
     val puntos: Int = 0,
-    val sesionIniciada: Boolean = false
+    val sesionIniciada: Boolean = false,
+    val esAdmin: Boolean = false
 )

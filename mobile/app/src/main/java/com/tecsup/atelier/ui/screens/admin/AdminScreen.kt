@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -125,7 +126,8 @@ alVolver: () -> Unit,
 autenticadoInicial: Boolean = false,
 adminEmailInicial: String? = null
 ) {
-    val repository = remember { AdminRepository() }
+    val appContext = LocalContext.current.applicationContext
+    val repository = remember(appContext) { AdminRepository(appContext) }
     val scope = rememberCoroutineScope()
     val pedidosApp by PedidosManager.pedidos.collectAsState()
 
@@ -224,20 +226,6 @@ adminEmailInicial: String? = null
                         }
                     }
 
-                    Surface(
-                    color = Color(0xFF24242B),
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, Color(0xFF383842)),
-                    modifier = Modifier.clickable(onClick = alVolver)
-                    ) {
-                        Text(
-                        text = "Volver ",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
                 }
 
                 Spacer(Modifier.height(10.dp))

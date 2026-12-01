@@ -69,9 +69,10 @@ val imagen: String? = null,
                 ruta.startsWith("storage/v1/object/public/", ignoreCase = true) ->
                     "${BuildConfig.SUPABASE_URL.trimEnd('/')}/${ruta.trimStart('/')}"
                 else -> {
-                    val rutaObjeto = ruta.trimStart('/').removePrefix("productos/")
+                    val rutaObjeto = ruta.trimStart('/')
                     val rutaCodificada = rutaObjeto.split('/').joinToString("/") { Uri.encode(it) }
-                    "${BuildConfig.SUPABASE_URL.trimEnd('/')}/storage/v1/object/public/productos/$rutaCodificada"
+                    val bucket = Uri.encode(BuildConfig.SUPABASE_STORAGE_BUCKET.trim())
+                    "${BuildConfig.SUPABASE_URL.trimEnd('/')}/storage/v1/object/public/$bucket/$rutaCodificada"
                 }
             }
         },

@@ -37,12 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.tecsup.atelier.R
 import com.tecsup.atelier.model.ItemCarrito
 import com.tecsup.atelier.ui.theme.AtelierTheme
@@ -336,7 +338,16 @@ alEliminar: () -> Unit
             .size(75.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(item.producto.colorHex))
-            )
+            ) {
+                item.producto.imagenUrl?.let { imageUrl ->
+                    AsyncImage(
+                    model = imageUrl,
+                    contentDescription = "Foto de ${item.producto.nombre}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.width(12.dp))
 

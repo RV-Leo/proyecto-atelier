@@ -24,10 +24,11 @@ android {
         applicationId = "com.tecsup.atelier"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         buildConfigField("String", "SUPABASE_URL", buildConfigString(localConfig.getProperty("SUPABASE_URL", "https://nyhnchmjptviwvdxgror.supabase.co")))
+        buildConfigField("String", "SUPABASE_STORAGE_BUCKET", buildConfigString(localConfig.getProperty("SUPABASE_STORAGE_BUCKET", "atelier-media")))
         buildConfigField("String", "ATELIER_API_BASE_URL", buildConfigString(localConfig.getProperty("ATELIER_API_BASE_URL", "http://10.0.2.2:8080/")))
         buildConfigField("String", "ATELIER_API_USER", buildConfigString(localConfig.getProperty("ATELIER_API_USER", "atelier")))
         buildConfigField("String", "ATELIER_API_PASSWORD", buildConfigString(localConfig.getProperty("ATELIER_API_PASSWORD", "atelier-dev")))
@@ -68,6 +69,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
+    implementation(libs.supabase.storage)
     implementation(libs.supabase.postgrest)
     implementation(libs.ktor.client.android)
     implementation("io.coil-kt:coil-compose:2.7.0")
