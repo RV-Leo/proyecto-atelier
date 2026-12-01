@@ -1,6 +1,6 @@
-package com.tecsup.atelier.data.firebase
+package com.tecsup.atelier.data.auth
 
-data class UsuarioFirebase(
+data class UsuarioSesion(
     val uid: String = "",
     val nombre: String = "",
     val email: String = "",

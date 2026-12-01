@@ -233,7 +233,7 @@ alIniciarSesionExitosoCliente: () -> Unit = {}
                             }
                             val repository = authRepository
                             if (repository == null) {
-                                mensajeError = "Firebase Authentication no está configurado en esta vista."
+                                mensajeError = "La autenticación de Supabase no está disponible. Revisa la configuración del proyecto."
                             } else {
                                 scope.launch {
                                     cargando = true
@@ -365,12 +365,15 @@ alIniciarSesionExitosoCliente: () -> Unit = {}
                             } else if (passwordRegister != confirmPasswordRegister) {
                                 mensajeError = "Las contraseñas no coinciden."
                             } else if (authRepository == null) {
-                                mensajeError = "Firebase Authentication no está configurado en esta vista."
+                                mensajeError = "La autenticación de Supabase no está disponible. Revisa la configuración del proyecto."
                             } else {
                                 scope.launch {
                                     cargando = true
                                     authRepository.registrarUsuario(nombreRegister, emailRegister.trim(), passwordRegister)
-                                        .onSuccess { alIniciarSesionExitosoCliente() }
+                                        .onSuccess { sesionIniciada ->
+                                            if (sesionIniciada) alIniciarSesionExitosoCliente()
+                                            else mensajeError = "Cuenta creada. Confirma tu correo y luego inicia sesión."
+                                        }
                                         .onFailure { mensajeError = it.message ?: "No se pudo crear la cuenta." }
                                     cargando = false
                                 }

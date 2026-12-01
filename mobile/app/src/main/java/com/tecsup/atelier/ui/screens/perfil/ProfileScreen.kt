@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tecsup.atelier.ui.theme.AtelierTheme
 import com.tecsup.atelier.viewmodel.ProfileViewModel
-import com.tecsup.atelier.data.firebase.UsuarioFirebase
+import com.tecsup.atelier.data.auth.UsuarioSesion
 
 data class OpcionPerfil(
 val titulo: String,
@@ -69,7 +69,7 @@ esModoOscuro: Boolean = false,
 alAlternarModoOscuro: (Boolean) -> Unit = {},
 alAbrirLogin: () -> Unit = {},
 alAbrirAdmin: () -> Unit = {},
-usuarioAutenticado: UsuarioFirebase? = null
+usuarioAutenticado: UsuarioSesion? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
