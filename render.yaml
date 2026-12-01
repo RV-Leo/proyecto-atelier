@@ -1,0 +1,72 @@
+services:
+  # Django Web (frontend + API proxy)
+  - type: web
+    name: atelier-web
+    runtime: python
+    rootDir: web
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn atelier.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    plan: free
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_ALLOWED_HOSTS
+        value: "*.onrender.com"
+      - key: ATELIER_AI_PROVEEDOR
+        value: "backend"
+      - key: SUPABASE_URL
+        value: "https://nyhnchmjptviwvdxgror.supabase.co"
+      - key: SUPABASE_STORAGE_BUCKET
+        value: "atelier-media"
+      - key: API_BASE_URL
+        fromService:
+          name: atelier-backend
+          type: web
+          property: url
+      # Secrets (configurar manualmente en Render Dashboard)
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: API_USER
+        value: "atelier"
+      - key: API_PASSWORD
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ATELIER_BACKEND_USER
+        value: "atelier"
+      - key: ATELIER_BACKEND_PASSWORD
+        sync: false
+
+  # Spring Boot Backend (API)
+  - type: web
+    name: atelier-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: "supabase"
+      - key: SUPABASE_JDBC_URL
+        value: "jdbc:postgresql://aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require"
+      - key: SUPABASE_DB_USER
+        value: "postgres.nyhnchmjptviwvdxgror"
+      - key: SUPABASE_URL
+        value: "https://nyhnchmjptviwvdxgror.supabase.co"
+      - key: SUPABASE_STORAGE_BUCKET
+        value: "atelier-media"
+      - key: GEMINI_MODELO_TEXTO
+        value: "gemini-3.5-flash-lite"
+      - key: API_USER
+        value: "atelier"
+      # Secrets (configurar manualmente en Render Dashboard)
+      - key: SUPABASE_DB_PASSWORD
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: POLLINATIONS_API_KEY
+        sync: false
+      - key: API_PASSWORD
+        sync: false
