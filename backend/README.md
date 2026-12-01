@@ -92,12 +92,6 @@ La app móvil Android de desarrollo apunta por defecto a `http://10.0.2.2:8080/`
 
 No subas contraseñas ni claves privadas. `application-local.properties` y los `.env` reales se ignoran por Git; `.env.example` documenta las variables sin valores secretos.
 
-## CI y despliegue
-
-`.github/workflows/ci.yml` ejecuta los tests de Spring (con PostgreSQL local) y de Django en cada push a `main`, en cada PR y antes de desplegar. `.github/workflows/deploy.yml` es manual: valida con CI, conecta por SSH al servidor configurado, escribe el `.env` con permisos `600`, compila el backend, instala dependencias de Django, aplica migraciones y reinicia los servicios systemd de `deploy/systemd/`.
-
-Las claves privadas van en **GitHub Secrets** y la configuración no sensible en **GitHub Variables**; la lista de nombres y los comandos `gh` están en `docs/github-secrets.md`. No hay valores secretos en el repositorio. Para desarrollo local se mantiene `.env` ignorado por Git.
-
 ## Migración de datos y medios
 
 Flyway crea el esquema al iniciar Spring. Luego, al iniciar Django, sus scripts ejecutan `sincronizar_catalogo_supabase`, `migrar_datos_web_api` y `migrar_imagenes_supabase`. Los comandos conservan el origen local y pueden repetirse para completar una migración interrumpida. Para sincronizar medios compartidos, `SUPABASE_SERVICE_ROLE_KEY` debe estar configurada tanto en Spring como en Django.
