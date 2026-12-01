@@ -62,12 +62,14 @@ class AuthRepositoryImpl : AuthRepository {
     private fun Exception.aErrorDeAutenticacion(): Exception {
         val detalle = message.orEmpty().lowercase()
         val mensaje = when {
+            "email_not_confirmed" in detalle || "email not confirmed" in detalle ->
+                "Confirma tu correo antes de iniciar sesión. Revisa tu bandeja de entrada y spam, o confirma el usuario en Supabase → Authentication → Users."
             "already registered" in detalle || "already exists" in detalle -> "Ya existe una cuenta con ese correo."
             "password" in detalle && ("weak" in detalle || "least" in detalle) -> "La contraseña debe tener al menos 6 caracteres."
             "invalid login" in detalle || "invalid credentials" in detalle -> "El correo o la contraseña no son correctos."
             "email" in detalle && ("valid" in detalle || "format" in detalle) -> "El correo no tiene un formato válido."
             "network" in detalle || "connect" in detalle || "timeout" in detalle -> "No hay conexión. Revisa tu internet e inténtalo de nuevo."
-            else -> message?.takeIf(String::isNotBlank) ?: "Supabase no pudo completar el acceso. Revisa la configuración e inténtalo otra vez."
+            else -> "Supabase no pudo completar el acceso. Revisa el correo, la contraseña y la configuración e inténtalo otra vez."
         }
         return IllegalStateException(mensaje, this)
     }

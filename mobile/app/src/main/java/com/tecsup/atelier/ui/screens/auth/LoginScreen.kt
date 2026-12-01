@@ -240,8 +240,10 @@ alIniciarSesionExitosoCliente: () -> Unit = {}
                                     try {
                                         val resultado = repository.iniciarSesion(userTrim, passTrim)
                                         resultado.fold(
-                                            onSuccess = {
-                                                if (userTrim.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)) {
+                                            onSuccess = { sesionIniciada ->
+                                                if (!sesionIniciada) {
+                                                    mensajeError = "La cuenta aún no tiene una sesión activa. Confirma tu correo en Supabase y vuelve a intentar."
+                                                } else if (userTrim.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)) {
                                                     alIniciarSesionExitosoAdmin(userTrim, passTrim)
                                                 } else {
                                                     alIniciarSesionExitosoCliente()
