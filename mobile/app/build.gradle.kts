@@ -32,6 +32,9 @@ android {
         buildConfigField("String", "ATELIER_API_BASE_URL", buildConfigString(localConfig.getProperty("ATELIER_API_BASE_URL", "http://10.0.2.2:8080/")))
         buildConfigField("String", "ATELIER_API_USER", buildConfigString(localConfig.getProperty("ATELIER_API_USER", "atelier")))
         buildConfigField("String", "ATELIER_API_PASSWORD", buildConfigString(localConfig.getProperty("ATELIER_API_PASSWORD", "atelier-dev")))
+        buildConfigField("String", "GEMINI_API_KEY", buildConfigString(localConfig.getProperty("GEMINI_API_KEY", "")))
+        buildConfigField("String", "POLLINATIONS_API_KEY", buildConfigString(localConfig.getProperty("POLLINATIONS_API_KEY", localConfig.getProperty("IMAGE_GENERATION_API_KEY", ""))))
+        buildConfigField("String", "IMAGE_GENERATION_API_KEY", buildConfigString(localConfig.getProperty("IMAGE_GENERATION_API_KEY", "")))
         buildConfigField(
             "String",
             "SUPABASE_PUBLISHABLE_KEY",

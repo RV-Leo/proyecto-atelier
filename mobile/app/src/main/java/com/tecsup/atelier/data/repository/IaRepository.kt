@@ -1,13 +1,17 @@
 package com.tecsup.atelier.data.repository
 
+import com.tecsup.atelier.BuildConfig
 import com.tecsup.atelier.data.remote.api.ServicioApiIa
 import com.tecsup.atelier.data.remote.dto.ChatIaRequestDto
-import com.tecsup.atelier.data.remote.dto.GenerarImagenIaRequestDto
+import com.tecsup.atelier.data.remote.dto.GeminiContentDto
+import com.tecsup.atelier.data.remote.dto.GeminiDirectRequestDto
+import com.tecsup.atelier.data.remote.dto.GeminiPartDto
 import com.tecsup.atelier.data.remote.dto.ImagenIaResponseDto
 import com.tecsup.atelier.data.remote.dto.MensajeIaDto
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
+import java.net.URLEncoder
 import java.net.UnknownHostException
 
 interface IaRepository {
@@ -17,34 +21,83 @@ interface IaRepository {
 
 class IaRepositoryImpl(private val servicioApiIa: ServicioApiIa) : IaRepository {
     override suspend fun consultarIa(
-    prompt: String,
-    historialMensajes: List<MensajeIaDto>
+        prompt: String,
+        historialMensajes: List<MensajeIaDto>
     ): Result<String> = try {
-        val mensajes = historialMensajes.toMutableList()
-        if (mensajes.lastOrNull()?.rol != "user" || mensajes.lastOrNull()?.contenido != prompt) {
-            mensajes += MensajeIaDto(rol = "user", contenido = prompt)
-        }
-        val response = servicioApiIa.generarRespuestaIa(ChatIaRequestDto(mensajes.takeLast(20)))
-        if (!response.isSuccessful) {
-            Result.failure(IOException("El backend Atelier respondió HTTP ${response.code()} al consultar Gemini."))
+        val geminiApiKey = BuildConfig.GEMINI_API_KEY.trim()
+
+        if (geminiApiKey.isNotBlank()) {
+            val promptEstilo = "Eres el estilista de moda de Atelier (Boutique de alta costura peruana y algodón Pima). Responde de forma amable, elegante y concisa en español a la siguiente consulta: $prompt"
+
+            val contents = mutableListOf<GeminiContentDto>()
+
+            // Filtrar historial para garantizar que 'contents' comience estrictamente con rol 'user' y alterne roles
+            val historialFiltrado = historialMensajes.dropWhile { it.rol != "user" }
+            var ultimoRol = ""
+
+            for (msg in historialFiltrado) {
+                val rolGemini = if (msg.rol == "user") "user" else "model"
+                if (rolGemini != ultimoRol) {
+                    contents.add(GeminiContentDto(role = rolGemini, parts = listOf(GeminiPartDto(msg.contenido))))
+                    ultimoRol = rolGemini
+                }
+            }
+
+            if (contents.isEmpty() || contents.lastOrNull()?.role != "user") {
+                contents.add(GeminiContentDto(role = "user", parts = listOf(GeminiPartDto(promptEstilo))))
+            }
+
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
+            val response = servicioApiIa.consultarGeminiDirecto(url, geminiApiKey, GeminiDirectRequestDto(contents))
+
+            if (!response.isSuccessful) {
+                val errBody = response.errorBody()?.string()
+                val msgError = when {
+                    response.code() == 400 && errBody?.contains("API_KEY_INVALID") == true ->
+                        "Clave de Google Gemini inválida. Verifica tu GEMINI_API_KEY en local.properties."
+                    response.code() == 400 ->
+                        "La clave API o el formato enviado a Google Gemini no es válido (HTTP 400). Verifica tu clave en local.properties."
+                    response.code() == 403 ->
+                        "Acceso denegado en Google Gemini API. Verifica los permisos de tu API Key."
+                    else ->
+                        "Google Gemini API devolvió error HTTP ${response.code()}"
+                }
+                Result.failure(IOException(msgError))
+            } else {
+                val texto = response.body()?.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+                if (texto.isNullOrBlank()) {
+                    Result.failure(IOException("Google Gemini no devolvió respuesta."))
+                } else {
+                    Result.success(texto)
+                }
+            }
         } else {
-            val texto = response.body()?.respuesta?.takeIf(String::isNotBlank)
-            if (texto == null) Result.failure(IOException("El backend no devolvió texto de Gemini."))
-            else Result.success(texto)
+            val mensajes = historialMensajes.toMutableList()
+            if (mensajes.lastOrNull()?.rol != "user" || mensajes.lastOrNull()?.contenido != prompt) {
+                mensajes += MensajeIaDto(rol = "user", contenido = prompt)
+            }
+            val response = servicioApiIa.generarRespuestaIa(ChatIaRequestDto(mensajes.takeLast(20)))
+            if (!response.isSuccessful) {
+                Result.failure(IOException("El backend Atelier respondió HTTP ${response.code()} al consultar Gemini."))
+            } else {
+                val texto = response.body()?.respuesta?.takeIf(String::isNotBlank)
+                if (texto == null) Result.failure(IOException("El backend no devolvió texto de Gemini."))
+                else Result.success(texto)
+            }
         }
     } catch (exception: Exception) {
         Result.failure(exception.aErrorDeConexionIA())
     }
 
     override suspend fun generarImagen(prompt: String): Result<ImagenIaResponseDto> = try {
-        val response = servicioApiIa.generarImagenIa(GenerarImagenIaRequestDto(prompt = prompt.trim()))
-        if (!response.isSuccessful) {
-            Result.failure(IOException("El backend Atelier respondió HTTP ${response.code()} al consultar Pollinations."))
-        } else {
-            val image = response.body()?.firstOrNull()
-            if (image == null) Result.failure(IOException("El backend no devolvió una imagen de Pollinations."))
-            else Result.success(image)
-        }
+        val pollinationsKey = BuildConfig.POLLINATIONS_API_KEY.trim().ifBlank { BuildConfig.IMAGE_GENERATION_API_KEY.trim() }
+        val promptNormalizado = prompt.trim()
+        val encodedPrompt = URLEncoder.encode("Fashion haute couture design sketch of $promptNormalizado, atelier studio, high quality", "UTF-8")
+        val seed = (System.currentTimeMillis() % 100000).toString()
+        val keyParam = if (pollinationsKey.isNotBlank()) "&key=$pollinationsKey" else ""
+        val urlDirecta = "https://image.pollinations.ai/prompt/$encodedPrompt?width=800&height=800&nologo=true&seed=$seed$keyParam"
+
+        Result.success(ImagenIaResponseDto(imagenUrl = urlDirecta, promptUsado = promptNormalizado))
     } catch (exception: Exception) {
         Result.failure(exception.aErrorDeConexionIA())
     }
@@ -56,11 +109,11 @@ class IaRepositoryImpl(private val servicioApiIa: ServicioApiIa) : IaRepository 
             .lowercase()
         return when {
             this is UnknownHostException || "failed to connect" in detalle || "10.0.2.2:8080" in detalle ->
-                IOException("No se puede conectar al servidor Atelier IA. Inicia backend\\iniciar_supabase.ps1 en tu PC y vuelve a enviar el mensaje.", this)
+                IOException("Configura las claves en local.properties o verifica tu conexión a Internet.", this)
             this is SocketTimeoutException || "timeout" in detalle ->
-                IOException("El servidor IA tardó demasiado en responder. Inténtalo de nuevo en unos segundos.", this)
+                IOException("El servicio de Gemini o generación de imágenes tardó demasiado en responder.", this)
             this is ConnectException ->
-                IOException("No se pudo conectar con el servidor de Gemini. Verifica que el backend esté iniciado.", this)
+                IOException("No se pudo conectar con el servicio de IA.", this)
             else -> this
         }
     }
