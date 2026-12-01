@@ -19,6 +19,9 @@ interface IaRepository {
     suspend fun generarImagen(prompt: String): Result<ImagenIaResponseDto>
 }
 
+private val MODELOS_GEMINI = listOf("gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite")
+private fun urlModelo(modelo: String) = "https://generativelanguage.googleapis.com/v1beta/models/$modelo:generateContent"
+
 class IaRepositoryImpl(private val servicioApiIa: ServicioApiIa) : IaRepository {
     override suspend fun consultarIa(
         prompt: String,
@@ -27,7 +30,7 @@ class IaRepositoryImpl(private val servicioApiIa: ServicioApiIa) : IaRepository 
         val geminiApiKey = BuildConfig.GEMINI_API_KEY.trim()
 
         if (geminiApiKey.isNotBlank()) {
-            val promptEstilo = "Eres el estilista de moda de Atelier (Boutique de alta costura peruana y algodón Pima). Responde de forma amable, elegante y concisa en español a la siguiente consulta: $prompt"
+            val promptEstilo = "Eres el estilista de moda de Atelier (Boutique de alta costura peruana y algodón Pima). Responde en español, amable y elegante, en máximo 100 palabras, en texto plano sin markdown (sin asteriscos ni #). Consulta: $prompt"
 
             val contents = mutableListOf<GeminiContentDto>()
 
@@ -47,8 +50,19 @@ class IaRepositoryImpl(private val servicioApiIa: ServicioApiIa) : IaRepository 
                 contents.add(GeminiContentDto(role = "user", parts = listOf(GeminiPartDto(promptEstilo))))
             }
 
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
-            val response = servicioApiIa.consultarGeminiDirecto(url, geminiApiKey, GeminiDirectRequestDto(contents))
+            // Si un modelo está saturado, no existe o se cuelga (timeout), se prueba el siguiente.
+            var response: retrofit2.Response<com.tecsup.atelier.data.remote.dto.GeminiDirectResponseDto>? = null
+            var ultimoError: Exception? = null
+            for (modelo in MODELOS_GEMINI) {
+                try {
+                    val intento = servicioApiIa.consultarGeminiDirecto(urlModelo(modelo), geminiApiKey, GeminiDirectRequestDto(contents))
+                    response = intento
+                    if (intento.isSuccessful || intento.code() == 401 || intento.code() == 403) break
+                } catch (e: IOException) {
+                    ultimoError = e
+                }
+            }
+            if (response == null) throw (ultimoError ?: IOException("Gemini no respondió."))
 
             if (!response.isSuccessful) {
                 val errBody = response.errorBody()?.string()
@@ -59,12 +73,14 @@ class IaRepositoryImpl(private val servicioApiIa: ServicioApiIa) : IaRepository 
                         "La clave API o el formato enviado a Google Gemini no es válido (HTTP 400). Verifica tu clave en local.properties."
                     response.code() == 403 ->
                         "Acceso denegado en Google Gemini API. Verifica los permisos de tu API Key."
+                    response.code() == 503 || response.code() == 429 ->
+                        "Gemini está saturado en este momento. Inténtalo de nuevo en unos segundos."
                     else ->
-                        "Google Gemini API devolvió error HTTP ${response.code()}"
+                        "Google Gemini API devolvió error HTTP ${response.code()}: ${errBody?.take(200)}"
                 }
                 Result.failure(IOException(msgError))
             } else {
-                val texto = response.body()?.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+                val texto = response.body()?.candidates?.firstOrNull()?.content?.parts?.mapNotNull { it.text }?.joinToString("")
                 if (texto.isNullOrBlank()) {
                     Result.failure(IOException("Google Gemini no devolvió respuesta."))
                 } else {

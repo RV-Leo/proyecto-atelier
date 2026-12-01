@@ -28,7 +28,18 @@ data class MensajeIaDto(
 )
 
 data class GeminiDirectRequestDto(
-    @SerializedName("contents") val contents: List<GeminiContentDto>
+    @SerializedName("contents") val contents: List<GeminiContentDto>,
+    // Sin "thinking" y con respuesta corta: la respuesta llega en segundos en vez de decenas de segundos.
+    @SerializedName("generationConfig") val generationConfig: GeminiGenerationConfigDto = GeminiGenerationConfigDto()
+)
+
+data class GeminiGenerationConfigDto(
+    @SerializedName("maxOutputTokens") val maxOutputTokens: Int = 600,
+    @SerializedName("thinkingConfig") val thinkingConfig: GeminiThinkingConfigDto = GeminiThinkingConfigDto()
+)
+
+data class GeminiThinkingConfigDto(
+    @SerializedName("thinkingBudget") val thinkingBudget: Int = 0
 )
 
 data class GeminiContentDto(
