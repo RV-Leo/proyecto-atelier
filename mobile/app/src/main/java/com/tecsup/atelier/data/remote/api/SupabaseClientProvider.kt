@@ -1,9 +1,13 @@
 package com.tecsup.atelier.data.remote.api
 
 import com.tecsup.atelier.BuildConfig
-import io.github.jan.supabase.auth.Auth
+import com.google.firebase.auth.FirebaseAuth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 object SupabaseClientProvider {
     val client by lazy {
@@ -18,8 +22,21 @@ object SupabaseClientProvider {
         }
 
         createSupabaseClient(supabaseUrl = url, supabaseKey = key) {
-            install(Auth)
+            accessToken = {
+                FirebaseAuth.getInstance().currentUser
+                    ?.getIdToken(false)
+                    ?.awaitResult()
+                    ?.token
+            }
             install(Postgrest)
         }
+    }
+}
+
+private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
+    addOnCompleteListener { task ->
+        if (!continuation.isActive) return@addOnCompleteListener
+        if (task.isSuccessful) continuation.resume(task.result)
+        else continuation.resumeWithException(task.exception ?: IllegalStateException("Firebase no pudo emitir el token."))
     }
 }

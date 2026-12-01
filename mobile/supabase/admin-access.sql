@@ -19,17 +19,47 @@ create policy "atelier_public_catalog_read"
 drop policy if exists "atelier_admin_catalog_update" on public.catalogo_producto;
 create policy "atelier_admin_catalog_update"
     on public.catalogo_producto for update to authenticated
-    using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
-    with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+    using (
+        (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+        or (
+            (select auth.jwt() ->> 'iss') = 'https://securetoken.google.com/atelier-bcf9f'
+            and (select auth.jwt() ->> 'aud') = 'atelier-bcf9f'
+            and lower((select auth.jwt() ->> 'email')) = 'admin1@admin.com'
+            and (select auth.jwt() ->> 'admin') = 'true'
+        )
+    )
+    with check (
+        (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+        or (
+            (select auth.jwt() ->> 'iss') = 'https://securetoken.google.com/atelier-bcf9f'
+            and (select auth.jwt() ->> 'aud') = 'atelier-bcf9f'
+            and lower((select auth.jwt() ->> 'email')) = 'admin1@admin.com'
+            and (select auth.jwt() ->> 'admin') = 'true'
+        )
+    );
 
 drop policy if exists "atelier_admin_audit_read" on public.core_eventoauditoria;
 create policy "atelier_admin_audit_read"
     on public.core_eventoauditoria for select to authenticated
-    using ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+    using (
+        (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+        or (
+            (select auth.jwt() ->> 'iss') = 'https://securetoken.google.com/atelier-bcf9f'
+            and (select auth.jwt() ->> 'aud') = 'atelier-bcf9f'
+            and lower((select auth.jwt() ->> 'email')) = 'admin1@admin.com'
+            and (select auth.jwt() ->> 'admin') = 'true'
+        )
+    );
 
 drop policy if exists "atelier_admin_audit_insert" on public.core_eventoauditoria;
 create policy "atelier_admin_audit_insert"
     on public.core_eventoauditoria for insert to authenticated
-    with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+    with check (
+        (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+        or (
+            (select auth.jwt() ->> 'email') = 'admin1@admin.com'
+            and (select auth.jwt() ->> 'admin') = 'true'
+        )
+    );
 
 -- La estructura inspeccionada no incluye tabla de pedidos. Este script no la crea.

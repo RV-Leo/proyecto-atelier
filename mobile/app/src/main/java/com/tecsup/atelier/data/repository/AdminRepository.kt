@@ -3,8 +3,8 @@ package com.tecsup.atelier.data.repository
 import com.tecsup.atelier.data.remote.api.SupabaseClientProvider
 import com.tecsup.atelier.data.remote.dto.CategoriaSupabaseDto
 import com.tecsup.atelier.data.remote.dto.ProductoSupabaseDto
-import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.builtin.Email
+import com.google.firebase.auth.FirebaseAuth
+import com.google.android.gms.tasks.Task
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -15,7 +15,10 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -60,26 +63,25 @@ class AdminRepository {
     }
 
     suspend fun iniciarSesionAdmin(email: String, password: String) = withContext(Dispatchers.IO) {
-        client.auth.signInWith(Email) {
-            this.email = email
-            this.password = password
+        val firebaseAuth = FirebaseAuth.getInstance()
+        var usuario = firebaseAuth.currentUser
+        if (!usuario?.email.equals(email, ignoreCase = true)) {
+            usuario = firebaseAuth.signInWithEmailAndPassword(email.trim(), password).awaitResult().user
         }
-        val rol = client.auth.currentUserOrNull()
-            ?.appMetadata
-            ?.get("role")
-            ?.jsonPrimitive
-            ?.contentOrNull
-        if (rol != "admin") {
-            client.auth.signOut()
-            throw SecurityException("Esta cuenta no tiene permisos de administrador.")
+        if (!usuario?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true) ||
+            !usuario?.email.equals(email, ignoreCase = true)
+        ) {
+            throw SecurityException("Usa la cuenta admin1@admin.com registrada en Firebase.")
+        }
+        val claims = usuario?.getIdToken(true)?.awaitResult()?.claims.orEmpty()
+        if (claims["role"] != "authenticated" || claims["admin"] != true) {
+            throw SecurityException("A esta cuenta le falta el permiso admin de Firebase. Configura el claim admin=true en el servidor.")
         }
         _productosLocales = null
     }
 
     suspend fun cerrarSesionAdmin() = withContext(Dispatchers.IO) {
-        try {
-            client.auth.signOut()
-        } catch (_: Exception) { }
+        _productosLocales = null
     }
 
     suspend fun obtenerProductos(): List<ProductoSupabaseDto> = withContext(Dispatchers.IO) {
@@ -292,5 +294,13 @@ class AdminRepository {
         creada = fechaIso
         )
         _historialLocal.add(0, evento)
+    }
+}
+
+private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
+    addOnCompleteListener { task ->
+        if (!continuation.isActive) return@addOnCompleteListener
+        if (task.isSuccessful) continuation.resume(task.result)
+        else continuation.resumeWithException(task.exception ?: IllegalStateException("Firebase no pudo completar la autenticación."))
     }
 }
