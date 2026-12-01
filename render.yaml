@@ -19,10 +19,7 @@ services:
       - key: SUPABASE_STORAGE_BUCKET
         value: "atelier-media"
       - key: API_BASE_URL
-        fromService:
-          name: atelier-backend
-          type: web
-          property: url
+        value: "https://atelier-backend.onrender.com"
       # Secrets (configurar manualmente en Render Dashboard)
       - key: DJANGO_SECRET_KEY
         sync: false
