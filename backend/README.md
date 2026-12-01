@@ -90,7 +90,7 @@ La app móvil Android de desarrollo apunta por defecto a `http://10.0.2.2:8080/`
 | `AI_HORDE_ESPERA_MAXIMA_SEGUNDOS` | Espera máxima del trabajo asíncrono (260 por defecto) |
 | `IA_TIMEOUT_SEGUNDOS`, `IA_DIRECTORIO_IMAGENES` | Timeout del cliente de pago y carpeta local de imágenes |
 
-No subas contraseñas ni claves privadas. `application-local.properties` se ignora por Git; `web/.env.example` y `.env.example` documentan variables sin valores secretos.
+No subas contraseñas ni claves privadas. `application-local.properties` y los archivos `.env` reales se ignoran por Git; usa los `.env.example` versionados como plantillas sin secretos.
 
 ## Migración de datos y medios
 

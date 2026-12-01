@@ -157,6 +157,11 @@ class Material:
         return self.tipo or 'Sin categoría'
 
     @property
+    def pk(self) -> int | None:
+        """Alias compatible con los modelos Django para las plantillas admin."""
+        return self.id
+
+    @property
     def tipo_tela(self) -> str:
         return self.tipo
 
@@ -231,6 +236,11 @@ class TendenciaCatalogo:
     slug: str = ''
     orden: int = 0
 
+    @property
+    def pk(self) -> int | None:
+        """Alias compatible con los modelos Django para las plantillas admin."""
+        return self.id
+
     def get_tipo_display(self) -> str:
         return {'COLOR': 'Color', 'TELA': 'Tela', 'ESTILO': 'Estilo',
                 'PRENDA': 'Prenda', 'TEMPORADA': 'Temporada'}.get(self.tipo, self.tipo)
@@ -270,6 +280,11 @@ class CategoriaCatalogo:
     slug: str
     descripcion: str = ''
     orden: int = 0
+
+    @property
+    def pk(self) -> int | None:
+        """Alias compatible con los modelos Django para las plantillas admin."""
+        return self.id
 
     @classmethod
     def desde_api(cls, datos: dict[str, Any]) -> 'CategoriaCatalogo':
