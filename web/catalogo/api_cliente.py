@@ -505,8 +505,24 @@ def _escribir(
             'No se pudo conectar con la API (%s).' % settings.API_BASE_URL
         ) from exc
     if respuesta.status_code >= 400:
+        detalle = ''
+        try:
+            error_api = respuesta.json()
+            if isinstance(error_api, dict):
+                detalle = str(error_api.get('mensaje') or '')
+                campos = error_api.get('campos')
+                if isinstance(campos, dict) and campos:
+                    detalle += ' Campos: ' + ', '.join(
+                        '%s (%s)' % (nombre, motivo)
+                        for nombre, motivo in campos.items()
+                    )
+        except ValueError:
+            pass
+        sufijo = (' ' + detalle) if detalle else ''
         raise ApiNoDisponible(
-            'La API respondió %s al guardar %s.' % (respuesta.status_code, path)
+            'La API respondió %s al guardar %s.%s' % (
+                respuesta.status_code, path, sufijo,
+            )
         )
     if respuesta.status_code == 204 or not respuesta.content:
         return None

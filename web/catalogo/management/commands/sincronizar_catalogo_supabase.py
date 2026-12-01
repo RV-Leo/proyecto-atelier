@@ -12,6 +12,40 @@ from catalogo.models import Categoria, Material, Producto
 from tendencias.models import Tendencia
 
 
+def _payload_producto(producto, categoria_id):
+    """Normaliza campos legados antes de enviarlos al DTO de Spring."""
+    tipo = (producto.tipo or '').strip().upper()
+    if tipo not in {'PRENDA', 'TELA', 'ACCESORIO'}:
+        categoria = (producto.categoria.nombre or '').casefold()
+        tipo = 'TELA' if 'tela' in categoria else (
+            'ACCESORIO' if 'accesorio' in categoria else 'PRENDA'
+        )
+    temporada = (producto.temporada or '').strip().upper()
+    if temporada not in {'PV', 'OI', 'AT'}:
+        temporada = 'AT'
+    nombre = (producto.nombre or '').strip()
+    descripcion = (producto.descripcion or '').strip()
+    if not descripcion:
+        descripcion = '%s disponible en el catálogo ATELIER.' % nombre
+    return {
+        'nombre': nombre,
+        'slug': producto.slug,
+        'descripcion': descripcion,
+        'tipo': tipo,
+        'categoriaId': categoria_id,
+        'estilo': producto.estilo,
+        'temporada': temporada,
+        'color': producto.color,
+        'composicion': producto.composicion,
+        'precio': str(producto.precio),
+        'unidades': producto.unidades,
+        'imagen': producto.imagen.name if producto.imagen else '',
+        'esDestacado': producto.es_destacado,
+        'esTendencia': producto.es_tendencia,
+        'esNuevo': producto.es_nuevo,
+    }
+
+
 class Command(BaseCommand):
     help = 'Sincroniza categorías y productos locales con el catálogo de Supabase.'
 
@@ -49,25 +83,16 @@ class Command(BaseCommand):
             remota = remoto_productos.get(producto.slug)
             if remota is None:
                 try:
-                    remota = api_cliente.crear_producto_catalogo({
-                        'nombre': producto.nombre,
-                        'slug': producto.slug,
-                        'descripcion': producto.descripcion,
-                        'tipo': producto.tipo,
-                        'categoriaId': categorias_api[producto.categoria.slug].id,
-                        'estilo': producto.estilo,
-                        'temporada': producto.temporada,
-                        'color': producto.color,
-                        'composicion': producto.composicion,
-                        'precio': str(producto.precio),
-                        'unidades': producto.unidades,
-                        'imagen': producto.imagen.name if producto.imagen else '',
-                        'esDestacado': producto.es_destacado,
-                        'esTendencia': producto.es_tendencia,
-                        'esNuevo': producto.es_nuevo,
-                    })
+                    remota = api_cliente.crear_producto_catalogo(
+                        _payload_producto(
+                            producto, categorias_api[producto.categoria.slug].id
+                        )
+                    )
                 except api_cliente.ApiNoDisponible as exc:
-                    raise CommandError(str(exc)) from exc
+                    raise CommandError(
+                        'No se pudo migrar el producto "%s" (slug "%s"): %s'
+                        % (producto.nombre, producto.slug, exc)
+                    ) from exc
                 productos_creados += 1
 
         materiales_creados = 0
