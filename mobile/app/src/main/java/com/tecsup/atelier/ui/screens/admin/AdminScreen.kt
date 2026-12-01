@@ -46,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -120,15 +121,17 @@ private fun formatearCambios(cambiosJson: JsonElement?): List<String> {
 
 @Composable
 fun AdminScreen(
-alVolver: () -> Unit
+alVolver: () -> Unit,
+autenticadoInicial: Boolean = false,
+adminEmailInicial: String? = null
 ) {
     val repository = remember { AdminRepository() }
     val scope = rememberCoroutineScope()
     val pedidosApp by PedidosManager.pedidos.collectAsState()
 
-    var email by remember { mutableStateOf("") }
+    var email by remember(adminEmailInicial) { mutableStateOf(adminEmailInicial.orEmpty()) }
     var password by remember { mutableStateOf("") }
-    var autenticado by remember { mutableStateOf(false) }
+    var autenticado by remember(autenticadoInicial) { mutableStateOf(autenticadoInicial) }
     var cargando by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var mensajeExito by remember { mutableStateOf<String?>(null) }
@@ -158,6 +161,10 @@ alVolver: () -> Unit
                 cargando = false
             }
         }
+    }
+
+    LaunchedEffect(autenticadoInicial) {
+        if (autenticadoInicial) cargarDatos()
     }
 
     Scaffold(

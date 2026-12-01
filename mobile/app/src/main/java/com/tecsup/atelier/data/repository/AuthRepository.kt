@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+const val EMAIL_ADMIN_ATELIER = "admin1@admin.com"
+
 interface AuthRepository {
     val usuarioActual: StateFlow<UsuarioFirebase?>
     suspend fun iniciarSesion(email: String, clave: String): Result<Boolean>
