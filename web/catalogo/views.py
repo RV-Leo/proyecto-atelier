@@ -3,6 +3,7 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
+from . import api_cliente
 from .services import CatalogoService
 
 servicio_catalogo = CatalogoService()
@@ -20,7 +21,15 @@ def lista(request):
 
 def detalle(request, slug):
     """Detalle de un producto con relacionados y estado de favorito."""
-    context = servicio_catalogo.detalle(slug, request.user)
+    try:
+        context = servicio_catalogo.detalle(slug, request.user)
+    except api_cliente.ApiNoDisponible as exc:
+        return render(
+            request,
+            'catalogo/detalle.html',
+            {'error_api': str(exc)},
+            status=503,
+        )
     return render(request, 'catalogo/detalle.html', context)
 
 

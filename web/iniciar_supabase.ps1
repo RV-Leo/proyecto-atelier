@@ -29,7 +29,7 @@ try {
     $env:ATELIER_USE_SUPABASE_DATABASE = '1'
     $env:PYTHONUTF8 = '1'
     if (-not $env:SUPABASE_SERVICE_ROLE_KEY) {
-        $secureStorageKey = Read-Host 'Supabase Secret key (sb_secret_...) or legacy service_role key for shared images (Enter to skip)' -AsSecureString
+        $secureStorageKey = Read-Host 'Clave Supabase para Storage: sb_secret_... o JWT service_role antiguo (eyJ...). No uses Pollinations. Enter para omitir' -AsSecureString
         $storagePointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureStorageKey)
         $env:SUPABASE_SERVICE_ROLE_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($storagePointer)
     }

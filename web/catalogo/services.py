@@ -4,6 +4,7 @@ from django.http import Http404
 
 from .repositories import CatalogoRepository
 from . import api_cliente
+from .api_cliente import Pagina, Paginador
 
 
 class CatalogoService:
@@ -14,24 +15,41 @@ class CatalogoService:
 
     def lista(self, filtros, numero_pagina, por_pagina=12):
         categoria = filtros.get('categoria', '')
-        categorias = api_cliente.listar_categorias_catalogo()
+        try:
+            numero_pagina = max(int(numero_pagina or 1), 1)
+        except (TypeError, ValueError):
+            numero_pagina = 1
+        error_api = ''
+        try:
+            categorias = api_cliente.listar_categorias_catalogo()
+        except api_cliente.ApiNoDisponible as exc:
+            categorias = []
+            error_api = str(exc)
         categoria_activa = next((c for c in categorias if c.slug == categoria), None)
-        pagina = api_cliente.listar_productos_catalogo(
-            pagina=numero_pagina or 1,
-            tamano=por_pagina,
-            q=filtros.get('q'),
-            categoria=categoria,
-            tipo=filtros.get('tipo'),
-            temporada=filtros.get('temporada'),
-            estilo=filtros.get('estilo'),
-        )
+        try:
+            pagina = api_cliente.listar_productos_catalogo(
+                pagina=numero_pagina or 1,
+                tamano=por_pagina,
+                q=filtros.get('q'),
+                categoria=categoria,
+                tipo=filtros.get('tipo'),
+                temporada=filtros.get('temporada'),
+                estilo=filtros.get('estilo'),
+            )
+        except api_cliente.ApiNoDisponible as exc:
+            pagina = Pagina([], 1, por_pagina, Paginador(0, 1), True, True)
+            error_api = error_api or str(exc)
         inicio = (pagina.number - 1) * por_pagina + 1
         fin = min(pagina.number * por_pagina, pagina.paginator.count)
         resumen = (
             {'inicio': inicio, 'fin': fin, 'total': pagina.paginator.count}
             if pagina.has_other_pages() else None
         )
-        pagina_estilos = api_cliente.listar_productos_catalogo(pagina=1, tamano=100)
+        try:
+            pagina_estilos = api_cliente.listar_productos_catalogo(pagina=1, tamano=100)
+        except api_cliente.ApiNoDisponible as exc:
+            pagina_estilos = Pagina([], 1, 100, Paginador(0, 1), True, True)
+            error_api = error_api or str(exc)
         return {
             'pagina': pagina,
             'categorias': categorias,
@@ -45,6 +63,7 @@ class CatalogoService:
                 'categoria': categoria,
             },
             'resumen': resumen,
+            'error_api': error_api,
         }
 
     def detalle(self, slug, usuario):

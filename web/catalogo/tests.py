@@ -105,19 +105,21 @@ class VistasTests(TestCase):
         self.pagina = _pagina([self.prenda, self.tela])
 
         self.listar = patch(
-            'catalogo.views.api_cliente.listar_prendas', return_value=self.pagina
+            'catalogo.services.api_cliente.listar_productos_catalogo',
+            return_value=self.pagina,
         ).start()
         self.addCleanup(patch.stopall)
 
         patch(
-            'catalogo.views.api_cliente.opciones_catalogo',
-            return_value=(['tela', 'vestido'], ['romántico']),
+            'catalogo.services.api_cliente.listar_categorias_catalogo',
+            return_value=[],
         ).start()
         self.obtener = patch(
-            'catalogo.views.api_cliente.obtener_por_slug', return_value=self.prenda
+            'catalogo.services.api_cliente.producto_catalogo_por_slug',
+            return_value=self.prenda,
         ).start()
         self.materiales = patch(
-            'catalogo.views.api_cliente.listar_materiales',
+            'catalogo.services.api_cliente.listar_materiales',
             return_value=[_material()],
         ).start()
 
@@ -133,19 +135,19 @@ class VistasTests(TestCase):
         respuesta = self.client.get(reverse('catalogo:lista'), {'q': 'vegetal'})
         self.assertContains(respuesta, 'Lino Natural')
         self.assertNotContains(respuesta, 'Vestido Largo')
-        self.assertEqual(self.listar.call_args.kwargs['q'], 'vegetal')
+        self.assertEqual(self.listar.call_args_list[0].kwargs['q'], 'vegetal')
 
     def test_filtro_por_tipo_se_envia_a_la_api(self):
         self.listar.return_value = _pagina([self.tela])
         respuesta = self.client.get(reverse('catalogo:lista'), {'tipo': 'tela'})
         self.assertContains(respuesta, 'Lino Natural')
         self.assertNotContains(respuesta, 'Vestido Largo')
-        self.assertEqual(self.listar.call_args.kwargs['tipo'], 'tela')
+        self.assertEqual(self.listar.call_args_list[0].kwargs['tipo'], 'tela')
 
     def test_paginacion_se_envia_a_la_api(self):
         self.client.get(reverse('catalogo:lista'), {'pagina': '2'})
-        self.assertEqual(self.listar.call_args.kwargs['pagina'], 2)
-        self.assertEqual(self.listar.call_args.kwargs['tamano'], 12)
+        self.assertEqual(self.listar.call_args_list[0].kwargs['pagina'], 2)
+        self.assertEqual(self.listar.call_args_list[0].kwargs['tamano'], 12)
 
     def test_lista_avisa_si_la_api_no_responde(self):
         self.listar.side_effect = ApiNoDisponible('API caída')
@@ -186,12 +188,18 @@ class VistasTests(TestCase):
         self.assertContains(respuesta, 'Inventario de materiales')
         self.assertContains(respuesta, 'Lino')
 
-    def test_inventario_filtra_por_estado_en_la_api(self):
+    def test_inventario_filtra_por_estado_en_servidor(self):
         Usuario = get_user_model()
         Usuario.objects.create_user('clienta', password='clave-segura-123')
         self.client.login(username='clienta', password='clave-segura-123')
-        self.client.get(reverse('catalogo:inventario'), {'estado': 'bajo'})
-        self.materiales.assert_called_with(q=None, estado='bajo')
+        self.materiales.return_value = [
+            _material(nombre='Lino bajo', stock=5, estado='BAJO'),
+            _material(id=2, nombre='Lino disponible', stock=40),
+        ]
+        respuesta = self.client.get(reverse('catalogo:inventario'), {'estado': 'bajo'})
+        self.assertContains(respuesta, 'Lino bajo')
+        self.assertNotContains(respuesta, 'Lino disponible')
+        self.materiales.assert_called_once_with()
 
 
 class ClienteApiTests(SimpleTestCase):

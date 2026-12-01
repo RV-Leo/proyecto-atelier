@@ -14,8 +14,16 @@ from .api_cliente import ApiNoDisponible
 
 def _headers(clave, content_type=None):
     """Autentica claves actuales sb_secret solo con apikey; las service_role antiguas son JWT."""
+    clave = str(clave or '').strip()
+    es_secreta_actual = clave.startswith('sb_secret_')
+    es_jwt_legacy = clave.startswith('eyJ')
+    if not es_secreta_actual and not es_jwt_legacy:
+        raise ApiNoDisponible(
+            'La clave de Storage no tiene un formato válido. Usa la clave Supabase '
+            'sb_secret_... o el JWT antiguo service_role (eyJ...). No uses la clave de Pollinations.'
+        )
     headers = {'apikey': clave}
-    if not clave.startswith('sb_secret_'):
+    if es_jwt_legacy:
         headers['Authorization'] = 'Bearer ' + clave
     if content_type:
         headers['Content-Type'] = content_type
