@@ -1,10 +1,14 @@
 package com.tecsup.atelier.data.repository
 
+import android.content.Context
+import android.net.Uri
 import com.tecsup.atelier.data.remote.api.SupabaseClientProvider
 import com.tecsup.atelier.data.remote.dto.CategoriaSupabaseDto
 import com.tecsup.atelier.data.remote.dto.ProductoSupabaseDto
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -15,9 +19,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 @Serializable
 data class EventoAdminDto(
@@ -50,7 +56,7 @@ val nuevo: Boolean,
 val imagenUrl: String? = null
 )
 
-class AdminRepository {
+class AdminRepository(private val appContext: Context? = null) {
     private val client get() = SupabaseClientProvider.client
 
     companion object {
@@ -63,11 +69,11 @@ class AdminRepository {
         if (!usuario?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true) ||
             !usuario?.email.equals(email, ignoreCase = true)
         ) {
-            throw SecurityException("Usa la cuenta admin1@admin.com creada en Supabase Authentication.")
+            throw SecurityException("Inicia sesión con $EMAIL_ADMIN_ATELIER para abrir el panel.")
         }
         val role = usuario?.appMetadata?.get("role")?.jsonPrimitive?.contentOrNull
         if (role != "admin") {
-            throw SecurityException("A esta cuenta le falta el rol admin de Supabase. Configura app_metadata.role=admin en el servidor.")
+            throw SecurityException("Esta cuenta no tiene app_metadata.role=admin en Supabase.")
         }
         _productosLocales = null
     }
@@ -93,8 +99,11 @@ class AdminRepository {
     }
 
     suspend fun crearProducto(nuevo: ProductoEdicion, idCategoria: Long = 1) = withContext(Dispatchers.IO) {
+        validarSesionAdmin()
         val slug = nuevo.nombre.trim().lowercase().replace(' ', '-').take(50)
         try {
+            val imagenGuardada = guardarReferenciaImagen(nuevo.imagenUrl, slug)
+            val ahora = Instant.now().toString()
             val insertMap = buildJsonObject {
                 put("nombre", JsonPrimitive(nuevo.nombre.trim()))
                 put("slug", JsonPrimitive(slug))
@@ -107,8 +116,10 @@ class AdminRepository {
                 put("composicion", JsonPrimitive("Algodón 100%"))
                 put("precio", JsonPrimitive(nuevo.precio))
                 put("unidades", JsonPrimitive(nuevo.unidades))
-                if (!nuevo.imagenUrl.isNullOrBlank()) {
-                    put("imagen", JsonPrimitive(nuevo.imagenUrl))
+                put("creado", JsonPrimitive(ahora))
+                put("actualizado", JsonPrimitive(ahora))
+                if (!imagenGuardada.isNullOrBlank()) {
+                    put("imagen", JsonPrimitive(imagenGuardada))
                 }
                 put("es_destacado", JsonPrimitive(nuevo.destacado))
                 put("es_tendencia", JsonPrimitive(nuevo.tendencia))
@@ -135,6 +146,8 @@ class AdminRepository {
     }
 
     suspend fun actualizarProducto(id: String, anterior: ProductoSupabaseDto, nuevo: ProductoEdicion) = withContext(Dispatchers.IO) {
+        validarSesionAdmin()
+        val imagenGuardada = guardarReferenciaImagen(nuevo.imagenUrl, nuevo.nombre.trim().lowercase().replace(' ', '-').take(50))
         try {
             val updateMap = buildJsonObject {
                 put("nombre", JsonPrimitive(nuevo.nombre.trim()))
@@ -142,8 +155,8 @@ class AdminRepository {
                 put("precio", JsonPrimitive(nuevo.precio))
                 put("unidades", JsonPrimitive(nuevo.unidades))
                 put("color", JsonPrimitive(nuevo.color.trim()))
-                if (!nuevo.imagenUrl.isNullOrBlank()) {
-                    put("imagen", JsonPrimitive(nuevo.imagenUrl))
+                if (!imagenGuardada.isNullOrBlank()) {
+                    put("imagen", JsonPrimitive(imagenGuardada))
                 }
                 put("es_destacado", JsonPrimitive(nuevo.destacado))
                 put("es_tendencia", JsonPrimitive(nuevo.tendencia))
@@ -163,7 +176,9 @@ class AdminRepository {
             if (anterior.precio != nuevo.precio) add(CambioAdminDto("precio", "S/ ${anterior.precio}", "S/ ${nuevo.precio}"))
             if (anterior.unidades != nuevo.unidades) add(CambioAdminDto("stock", "${anterior.unidades} un.", "${nuevo.unidades} un."))
             if (anterior.color != nuevo.color.trim()) add(CambioAdminDto("color", anterior.color, nuevo.color.trim()))
-            if (nuevo.imagenUrl != null && anterior.imagen != nuevo.imagenUrl) add(CambioAdminDto("imagen", anterior.imagen.orEmpty(), nuevo.imagenUrl))
+            val imagenAnterior = anterior.imagen.orEmpty()
+            val imagenNueva = nuevo.imagenUrl?.takeIf(String::isNotBlank)
+            if (imagenNueva != null && imagenAnterior != imagenNueva) add(CambioAdminDto("imagen", imagenAnterior, imagenGuardada ?: imagenNueva))
         }
 
         if (cambios.isNotEmpty()) {
@@ -178,6 +193,7 @@ class AdminRepository {
     }
 
     suspend fun eliminarProducto(id: String, nombre: String) = withContext(Dispatchers.IO) {
+        validarSesionAdmin()
         try {
             client.from("catalogo_producto").delete {
                 filter { eq("id", id.toLongOrNull() ?: id) }
@@ -260,5 +276,51 @@ class AdminRepository {
         } catch (_: Exception) {
             _historialLocal.add(0, evento)
         }
+    }
+
+    private fun validarSesionAdmin() {
+        val usuario = client.auth.currentUserOrNull()
+        val rol = usuario?.appMetadata?.get("role")?.jsonPrimitive?.contentOrNull
+        if (!usuario?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true) || rol != "admin") {
+            throw SecurityException("Solo $EMAIL_ADMIN_ATELIER con app_metadata.role=admin puede modificar el catálogo.")
+        }
+    }
+
+    private suspend fun guardarReferenciaImagen(referencia: String?, slug: String): String? {
+        val valor = referencia?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val uri = runCatching { Uri.parse(valor) }.getOrNull() ?: return valor
+        if (uri.scheme != "content" && uri.scheme != "file") return valor
+
+        val context = appContext ?: throw IllegalStateException("No se puede leer la foto seleccionada. Vuelve a elegirla desde Galería.")
+        val mimeType = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") }
+            ?: "image/jpeg"
+        val extension = when (mimeType.lowercase(Locale.ROOT)) {
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/avif" -> "avif"
+            "image/gif" -> "gif"
+            else -> "jpg"
+        }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IllegalStateException("No se pudo leer la fotografía seleccionada.")
+        if (bytes.isEmpty()) throw IllegalStateException("La fotografía seleccionada está vacía.")
+        if (bytes.size > 10 * 1024 * 1024) throw IllegalStateException("La foto supera el límite de 10 MB. Elige una imagen más pequeña.")
+
+        val rutaObjeto = "productos/${slug}-${UUID.randomUUID()}.$extension"
+        try {
+            client.storage.from("atelier-media").upload(rutaObjeto, bytes) {
+                upsert = false
+                contentType = ContentType.parse(mimeType)
+            }
+        } catch (error: Exception) {
+            val detalle = error.cause?.message?.takeIf(String::isNotBlank)
+                ?: error.message?.takeIf(String::isNotBlank)
+                ?: "Supabase no devolvió detalle."
+            throw IllegalStateException(
+                "No se pudo subir la foto a Supabase Storage. Motivo: $detalle. Revisa el bucket atelier-media y la política de carga admin.",
+                error
+            )
+        }
+        return rutaObjeto
     }
 }

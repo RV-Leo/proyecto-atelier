@@ -10,18 +10,19 @@ Las cuentas de Firebase no se copian automáticamente: crea cada usuario en Supa
 
 ## Dar acceso de administrador
 
-El rol admin se guarda en `app_metadata`, que solo debe cambiarse desde un entorno confiable. Nunca pongas la `service_role`/secret key en la app Android ni en `local.properties`.
+El acceso admin de la app móvil se limita a `antonella.quispe@tecsup.edu.pe` y requiere `app_metadata.role=admin`, que solo debe cambiarse desde un entorno confiable. Nunca pongas la `service_role`/secret key en la app Android ni en `local.properties`.
 
-1. Crea o registra `admin1@admin.com` en Supabase Authentication.
+1. Crea o registra el usuario en Supabase Authentication.
 2. En PowerShell, desde `mobile\supabase`, define la URL del proyecto y la clave secreta del servidor solo en la sesión local:
 
 ```powershell
 $env:SUPABASE_URL = "https://TU-PROYECTO.supabase.co"
+$env:SUPABASE_ADMIN_EMAIL = "correo-del-admin@dominio.com"
 $env:SUPABASE_SERVICE_ROLE_KEY = "TU_SERVICE_ROLE_O_SECRET_KEY"
 node .\grant-supabase-admin.mjs
 ```
 
-El script actualiza únicamente `app_metadata.role` de esa cuenta. No toca tablas públicas, productos ni contraseñas.
+Si omites `SUPABASE_ADMIN_EMAIL`, el script usa `admin1@admin.com`. El script actualiza únicamente `app_metadata.role` de esa cuenta. No toca tablas públicas, productos ni contraseñas.
 
 ## Permisos del panel y RLS
 

@@ -41,7 +41,6 @@ import com.tecsup.atelier.model.Producto
 import com.tecsup.atelier.data.auth.UsuarioSesion
 import com.tecsup.atelier.data.repository.AuthRepositoryImpl
 import com.tecsup.atelier.data.repository.AdminRepository
-import com.tecsup.atelier.data.repository.EMAIL_ADMIN_ATELIER
 import com.tecsup.atelier.ui.navigation.Rutas
 import com.tecsup.atelier.ui.screens.auth.LoginScreen
 import com.tecsup.atelier.ui.screens.admin.AdminScreen
@@ -64,7 +63,7 @@ fun AppNavegacion() {
     val scope = rememberCoroutineScope()
     var usuarioAutenticado by remember { mutableStateOf(authRepository.usuarioActual.value) }
     var esModoOscuro by rememberSaveable { mutableStateOf(false) }
-    val requiereRevalidarAdmin = usuarioAutenticado?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)
+    val requiereRevalidarAdmin = usuarioAutenticado?.esAdmin == true
     var mostrandoLogin by rememberSaveable { mutableStateOf(usuarioAutenticado == null || requiereRevalidarAdmin) }
     var mostrandoAdmin by rememberSaveable { mutableStateOf(false) }
     var rutaActual by rememberSaveable { mutableStateOf(Rutas.Inicio.ruta) }
@@ -76,7 +75,7 @@ fun AppNavegacion() {
     LaunchedEffect(authRepository) {
         runCatching { authRepository.restaurarSesion() }
         usuarioAutenticado = authRepository.usuarioActual.value
-        mostrandoLogin = usuarioAutenticado == null || usuarioAutenticado?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)
+        mostrandoLogin = usuarioAutenticado == null || usuarioAutenticado?.esAdmin == true
     }
 
     AtelierTheme(darkTheme = esModoOscuro) {
@@ -118,7 +117,7 @@ fun AppNavegacion() {
                         alVolver = {
                             scope.launch {
                                 adminRepository.cerrarSesionAdmin()
-                                if (usuarioAutenticado?.email.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true)) {
+                                if (usuarioAutenticado?.esAdmin == true) {
                                     authRepository.cerrarSesion()
                                     usuarioAutenticado = null
                                     mostrandoLogin = true
@@ -200,7 +199,10 @@ fun AppNavegacion() {
                                         mostrandoLogin = true
                                     }
                                 },
-                                alAbrirAdmin = { mostrandoAdmin = true },
+                            alAbrirAdmin = {
+                                mostrandoAdmin = false
+                                mostrandoLogin = true
+                            },
                                 usuarioAutenticado = usuarioAutenticado
                                 )
                             }

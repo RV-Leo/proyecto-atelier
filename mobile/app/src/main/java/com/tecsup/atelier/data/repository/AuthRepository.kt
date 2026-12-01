@@ -8,9 +8,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-const val EMAIL_ADMIN_ATELIER = "admin1@admin.com"
+const val EMAIL_ADMIN_ATELIER = "antonella.quispe@tecsup.edu.pe"
 
 interface AuthRepository {
     val usuarioActual: StateFlow<UsuarioSesion?>
@@ -60,25 +62,38 @@ class AuthRepositoryImpl : AuthRepository {
     }
 
     private fun Exception.aErrorDeAutenticacion(): Exception {
-        val detalle = message.orEmpty().lowercase()
+        val cadenaErrores = generateSequence(this as Throwable?) { it.cause }.toList()
+        val detalle = cadenaErrores.mapNotNull { it.message }.joinToString(" ").lowercase()
+        val detalleVisible = cadenaErrores.firstNotNullOfOrNull { it.message?.trim()?.takeIf(String::isNotEmpty) }
+            ?.take(180)
         val mensaje = when {
             "email_not_confirmed" in detalle || "email not confirmed" in detalle ->
                 "Confirma tu correo antes de iniciar sesión. Revisa tu bandeja de entrada y spam, o confirma el usuario en Supabase → Authentication → Users."
+            "email_address_not_authorized" in detalle || "email address not authorized" in detalle ->
+                "Supabase rechazó el correo de confirmación: el SMTP de prueba solo permite destinatarios autorizados. Configura un SMTP propio en Supabase para registrar clientes."
+            "over_email_send_rate_limit" in detalle || "email rate limit exceeded" in detalle || "too many emails" in detalle ->
+                "Supabase limitó los correos de confirmación. Espera a que se restablezca el límite o configura un SMTP propio."
             "already registered" in detalle || "already exists" in detalle -> "Ya existe una cuenta con ese correo."
-            "password" in detalle && ("weak" in detalle || "least" in detalle) -> "La contraseña debe tener al menos 6 caracteres."
+            ("password" in detalle || "weak_password" in detalle) && ("weak" in detalle || "least" in detalle || "short" in detalle) -> "La contraseña es demasiado débil o corta. Usa una contraseña más larga y única."
             "invalid login" in detalle || "invalid credentials" in detalle -> "El correo o la contraseña no son correctos."
             "email" in detalle && ("valid" in detalle || "format" in detalle) -> "El correo no tiene un formato válido."
             "network" in detalle || "connect" in detalle || "timeout" in detalle -> "No hay conexión. Revisa tu internet e inténtalo de nuevo."
-            else -> "Supabase no pudo completar el acceso. Revisa el correo, la contraseña y la configuración e inténtalo otra vez."
+            else -> "Supabase no pudo completar el acceso${detalleVisible?.let { ": $it" }.orEmpty()}"
         }
         return IllegalStateException(mensaje, this)
     }
 
-    private fun io.github.jan.supabase.auth.user.UserInfo.aUsuarioSesion() = UsuarioSesion(
-        uid = id,
-        nombre = userMetadata?.get("full_name")?.toString()?.trim('"').orEmpty(),
-        email = email.orEmpty(),
-        nivelVip = "Cliente",
-        sesionIniciada = true
-    )
+    private fun io.github.jan.supabase.auth.user.UserInfo.aUsuarioSesion(): UsuarioSesion {
+        val correo = email.orEmpty()
+        val rolAdmin = appMetadata?.get("role")?.jsonPrimitive?.contentOrNull == "admin"
+        val esAdminAtelier = correo.equals(EMAIL_ADMIN_ATELIER, ignoreCase = true) && rolAdmin
+        return UsuarioSesion(
+            uid = id,
+            nombre = userMetadata?.get("full_name")?.toString()?.trim('"').orEmpty(),
+            email = correo,
+            nivelVip = if (esAdminAtelier) "Administrador" else "Cliente",
+            sesionIniciada = true,
+            esAdmin = esAdminAtelier
+        )
+    }
 }

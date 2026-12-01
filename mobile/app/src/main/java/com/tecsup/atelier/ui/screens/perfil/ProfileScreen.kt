@@ -178,21 +178,21 @@ usuarioAutenticado: UsuarioSesion? = null
                         Text(" ", fontSize = 14.sp)
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    Row(
-                    modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { alAbrirAdmin() }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(" Acceso de Administrador", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Text("Ingresar credenciales privilegiadas de Admin", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (usuarioAutenticado?.esAdmin == true) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                        modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { alAbrirAdmin() }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text("Acceso de Administrador", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text("Verificar permisos de administrador", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        Text("", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }

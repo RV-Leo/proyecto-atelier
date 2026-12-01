@@ -4,7 +4,7 @@
 grant usage on schema public to anon, authenticated;
 grant select on table public.catalogo_producto, public.catalogo_categoria to anon, authenticated;
 grant insert, delete on table public.catalogo_producto to authenticated;
-grant update (nombre, descripcion, precio, unidades, color, es_destacado, es_tendencia, es_nuevo)
+grant update (nombre, descripcion, precio, unidades, color, imagen, es_destacado, es_tendencia, es_nuevo)
     on table public.catalogo_producto to authenticated;
 grant select, insert on table public.core_eventoauditoria to authenticated;
 
@@ -51,5 +51,14 @@ drop policy if exists "atelier_admin_audit_insert" on public.core_eventoauditori
 create policy "atelier_admin_audit_insert"
     on public.core_eventoauditoria for insert to authenticated
     with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+
+-- Los archivos nuevos se guardan en el bucket atelier-media bajo productos/.
+drop policy if exists "atelier_admin_product_image_upload" on storage.objects;
+create policy "atelier_admin_product_image_upload"
+    on storage.objects for insert to authenticated
+    with check (
+        bucket_id = 'atelier-media'
+        and (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    );
 
 -- La estructura inspeccionada no incluye tabla de pedidos. Este script no la crea.

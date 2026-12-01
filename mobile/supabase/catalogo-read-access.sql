@@ -23,9 +23,10 @@ create policy "app_atelier_catalogo_categoria_read"
     to anon, authenticated
     using (true);
 
--- Bucket público para las rutas guardadas en catalogo_producto.imagen.
+-- Las fotos de web/media/productos viven en el bucket público atelier-media.
+-- Las filas de catalogo_producto.imagen guardan rutas como productos/archivo.jpg.
 insert into storage.buckets (id, name, public)
-values ('productos', 'productos', true)
+values ('atelier-media', 'atelier-media', true)
 on conflict (id) do update set public = true;
 
 drop policy if exists "app_atelier_productos_image_read" on storage.objects;
@@ -33,4 +34,4 @@ create policy "app_atelier_productos_image_read"
     on storage.objects
     for select
     to anon, authenticated
-    using (bucket_id = 'productos');
+    using (bucket_id = 'atelier-media');

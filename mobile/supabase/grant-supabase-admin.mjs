@@ -1,6 +1,6 @@
 const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const targetEmail = "admin1@admin.com";
+const targetEmail = (process.env.SUPABASE_ADMIN_EMAIL ?? "admin1@admin.com").trim().toLowerCase();
 
 if (!supabaseUrl || !serviceKey) {
   throw new Error("Define SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en esta sesión de PowerShell.");

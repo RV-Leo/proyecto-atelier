@@ -4,6 +4,7 @@ import com.tecsup.atelier.BuildConfig
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.storage.Storage
 
 object SupabaseClientProvider {
     val client by lazy {
@@ -20,6 +21,7 @@ object SupabaseClientProvider {
         createSupabaseClient(supabaseUrl = url, supabaseKey = key) {
             install(Auth)
             install(Postgrest)
+            install(Storage)
         }
     }
 }
